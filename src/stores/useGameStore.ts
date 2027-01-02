@@ -8,7 +8,11 @@ import {
 import { GameStatus } from "@/models/GameStatus";
 import type { PlayerState } from "@/models/PlayerState";
 import { StorageConstants } from "@/utils/constants";
-import { readLocalStorageJson, writeLocalStorageJson } from "@/utils/utilities";
+import {
+  checkForSettingsErrors,
+  readLocalStorageJson,
+  writeLocalStorageJson,
+} from "@/utils/utilities";
 
 export const initialGameSettings: GameSettings = {
   gridSize: GridSizeTypes.SMALL,
@@ -60,6 +64,18 @@ export function loadStoredGameSettings(): GameSettings {
 
   if (typeof stored.timeBetweenRounds === "number") {
     initialized.timeBetweenRounds = stored.timeBetweenRounds;
+  }
+
+  const isValidTimeBetweenRounds =
+    typeof initialized.timeBetweenRounds === "number" &&
+    Number.isFinite(initialized.timeBetweenRounds) &&
+    initialized.timeBetweenRounds >= 0;
+
+  if (
+    !isValidTimeBetweenRounds ||
+    checkForSettingsErrors(initialized).length > 0
+  ) {
+    return { ...initialGameSettings };
   }
 
   return initialized;

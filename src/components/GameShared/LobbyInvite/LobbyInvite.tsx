@@ -108,12 +108,8 @@ function LobbyInvite() {
         </div>
       </div>
 
-      <output
-        className={styles.copiedHint}
-        data-open={isInviteLinkCopied}
-        aria-hidden={!isInviteLinkCopied}
-      >
-        {isInviteLinkCopied ? "Link copied to clipboard" : "\u00A0"}
+      <output className={styles.copiedHint} data-open={isInviteLinkCopied}>
+        {isInviteLinkCopied ? "Link copied to clipboard" : ""}
       </output>
     </section>
   );

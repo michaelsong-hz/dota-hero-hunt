@@ -52,6 +52,15 @@ function PlayerNameModal() {
     prevIsOpenRef.current = isOpen;
   }, [isOpen, playerName]);
 
+  useEffect(() => {
+    return () => {
+      const appState = useAppStore.getState();
+      if (appState.modalToShow === RegularModals.PLAYER_NAME_MODAL) {
+        appState.closeModal();
+      }
+    };
+  }, []);
+
   const validateName = (value: string): boolean => {
     const trimmed = value.trim();
     if (trimmed === "") {

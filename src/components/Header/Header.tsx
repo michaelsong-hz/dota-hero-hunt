@@ -14,14 +14,15 @@ import type { ThemePreference } from "@/models/ApplicationSettings";
 import { useAppStore } from "@/stores/useAppStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { GlobalConstants } from "@/utils/constants";
-import { getSystemTheme } from "@/utils/theme";
 import { closePopoverAnimated, openPopover } from "@/utils/topLayerAnimation";
+import { normalizePathname } from "@/utils/utilities";
 import styles from "./Header.module.css";
 
 function Header() {
   const volume = useAppStore((state) => state.volume);
   const setVolume = useAppStore((state) => state.setVolume);
   const themePreference = useAppStore((state) => state.themePreference);
+  const systemTheme = useAppStore((state) => state.systemTheme);
   const systemThemeSupported = useAppStore(
     (state) => state.systemThemeSupported,
   );
@@ -36,7 +37,8 @@ function Header() {
   const [isVolumeOpen, setIsVolumeOpen] = useState(false);
 
   const rootPath = remoteHostID !== null ? `/play/${remoteHostID}` : "/";
-  const isAboutActive = location.pathname === "/about";
+  const normalizedPathname = normalizePathname(location.pathname);
+  const isAboutActive = normalizedPathname === "/about";
 
   const closeVolumePopover = useCallback(() => {
     const popover = volumePopoverRef.current;
@@ -106,7 +108,7 @@ function Header() {
   };
 
   const systemResolvedLabel = systemThemeSupported
-    ? `System theme (currently ${getSystemTheme()})`
+    ? `System theme (currently ${systemTheme})`
     : "System theme";
 
   const themeOptions: Array<{
@@ -137,7 +139,7 @@ function Header() {
             to={rootPath}
             className={styles.brand}
             onClick={
-              rootPath === location.pathname
+              rootPath === normalizedPathname
                 ? (event) => event.preventDefault()
                 : undefined
             }

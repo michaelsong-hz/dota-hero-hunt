@@ -152,13 +152,12 @@ function GameSettings() {
         </div>
 
         <div className={styles.grid}>
-          <div className={styles.fieldFull}>
-            <span className={styles.fieldLabel}>Grid size</span>
-            <fieldset
-              className={styles.sizeSelector}
-              aria-label="Grid size"
-              disabled={disabled}
-            >
+          <fieldset
+            className={`${styles.fieldFull} ${styles.fieldsetReset}`}
+            disabled={disabled}
+          >
+            <legend className={styles.fieldLabel}>Grid size</legend>
+            <div className={styles.sizeSelector}>
               {GRID_SIZE_OPTIONS.map((option) => {
                 const isSelected = currentSettings.gridSize === option.type;
                 return (
@@ -177,8 +176,8 @@ function GameSettings() {
                   </button>
                 );
               })}
-            </fieldset>
-          </div>
+            </div>
+          </fieldset>
 
           <div>
             <label htmlFor={pointsToWinId} className={styles.fieldLabel}>

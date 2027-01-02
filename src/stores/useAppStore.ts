@@ -12,6 +12,7 @@ import {
   applyThemeToDocument,
   canDetectSystemTheme,
   getInitialThemeState,
+  getSystemTheme,
   resolveTheme,
   writeStoredThemePreference,
 } from "@/utils/theme";
@@ -48,6 +49,7 @@ applyThemeToDocument(
 export interface AppState {
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
+  systemTheme: ResolvedTheme;
   systemThemeSupported: boolean;
   volume: number;
   playerName: string;
@@ -70,6 +72,7 @@ export interface AppState {
 export const useAppStore = create<AppState>((set, get) => ({
   themePreference: initialTheme.preference,
   resolvedTheme: initialTheme.resolved,
+  systemTheme: getSystemTheme(),
   systemThemeSupported: initialTheme.systemSupported,
   volume: initialVolume,
   playerName: readInitialPlayerName(),
@@ -88,6 +91,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       themePreference: effectivePreference,
       resolvedTheme: resolved,
+      systemTheme: getSystemTheme(),
       systemThemeSupported: systemSupported,
     });
   },
@@ -102,6 +106,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       themePreference: effectivePreference,
       resolvedTheme: resolved,
+      systemTheme: getSystemTheme(),
       systemThemeSupported: systemSupported,
     });
   },
@@ -138,6 +143,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   resetTransientAppState: () => {
     set({
+      playerName: readInitialPlayerName(),
       modalToShow: null,
       modalCustomMessage: [],
       isInviteLinkCopied: false,
@@ -172,6 +178,7 @@ export function setupThemeListeners(): () => void {
     useAppStore.setState({
       themePreference: preference,
       resolvedTheme: resolved,
+      systemTheme: getSystemTheme(),
       systemThemeSupported: systemSupported,
     });
   };

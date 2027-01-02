@@ -180,7 +180,7 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
-    sourcemap: true,
+    sourcemap: process.env.GENERATE_SOURCEMAP === "false" ? false : "hidden",
   },
   test: {
     environment: "jsdom",

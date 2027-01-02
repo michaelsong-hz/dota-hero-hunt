@@ -8,11 +8,16 @@ import ui from "@/styles/ui.module.css";
 import { closeDialogAnimated, openDialog } from "@/utils/topLayerAnimation";
 import styles from "../Modal.module.css";
 
+type ErrorModalFooterActions = {
+  handleHide: () => void;
+  handleReturnHome: () => void;
+};
+
 type ErrorModalProps = {
   title: string;
   bodyText: string[];
   isDismissible?: boolean;
-  footer?: ReactNode;
+  footer?: ReactNode | ((actions: ErrorModalFooterActions) => ReactNode);
 };
 
 function ErrorModal({
@@ -39,25 +44,32 @@ function ErrorModal({
     };
   }, []);
 
-  const handleHide = () => {
+  const runAfterClose = (action: () => void) => {
     const dialog = dialogRef.current;
     if (dialog?.open) {
-      void closeDialogAnimated(dialog).then(() => {
-        resetApplication();
-      });
+      void closeDialogAnimated(dialog).then(action);
       return;
     }
-    resetApplication();
+    action();
+  };
+
+  const handleHide = () => {
+    runAfterClose(resetApplication);
   };
 
   const handleReturnHome = () => {
-    resetApplication();
-    navigate("/");
+    runAfterClose(() => {
+      resetApplication();
+      navigate("/");
+    });
   };
 
   const paragraphs = [...modalCustomMessage, ...bodyText];
 
   const renderFooter = () => {
+    if (typeof footer === "function") {
+      return footer({ handleHide, handleReturnHome });
+    }
     if (footer) {
       return footer;
     }
@@ -65,6 +77,7 @@ function ErrorModal({
       return (
         <button
           type="button"
+          data-autofocus=""
           className={`${ui.button} ${ui.buttonPrimary}`}
           onClick={handleReturnHome}
         >
@@ -83,6 +96,7 @@ function ErrorModal({
         </button>
         <button
           type="button"
+          data-autofocus=""
           className={`${ui.button} ${ui.buttonPrimary}`}
           onClick={handleHide}
         >

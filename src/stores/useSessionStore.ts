@@ -1,6 +1,8 @@
 import { setTag } from "@sentry/react";
 import { create } from "zustand";
 
+import { isClient } from "@/utils/utilities";
+
 export interface SessionState {
   hostID: string | null;
   isGeneratingLink: boolean;
@@ -56,7 +58,5 @@ useSessionStore.subscribe((state) => {
 });
 
 export function isSinglePlayerMode(hostID: string | null): boolean {
-  const isClientRoute =
-    (window.location.pathname.match(/\//g) || []).length === 2;
-  return hostID === null && !isClientRoute;
+  return hostID === null && !isClient();
 }

@@ -33,6 +33,9 @@ function installMockAudioContext(
       }
       instance.state = "running";
     }),
+    close: vi.fn(async () => {
+      instance.state = "closed";
+    }),
     createGain: vi.fn(() => gainNode),
     createBuffer: vi.fn(() => ({ duration: 0 }) as AudioBuffer),
     createBufferSource: vi.fn(() => {
@@ -194,5 +197,36 @@ describe("audioService", () => {
     expect(sources).toHaveLength(1);
     expect(sources[0].buffer).toBe(mockBuffer);
     expect(sources[0].start).toHaveBeenCalledWith(0);
+  });
+
+  it("closes AudioContext on destroy", () => {
+    const { instance } = installMockAudioContext("running");
+    audioService.init();
+    audioService.destroy();
+    expect(instance.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries fetching a sound effect after a non-2xx HTTP response", async () => {
+    const { instance, sources } = installMockAudioContext("running");
+    const retryFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(16),
+      });
+    vi.stubGlobal("fetch", retryFetch);
+
+    await audioService.play(SoundEffects.PartyHorn);
+    expect(sources).toHaveLength(0);
+    expect(retryFetch).toHaveBeenCalledTimes(1);
+
+    await audioService.play(SoundEffects.PartyHorn);
+    expect(retryFetch).toHaveBeenCalledTimes(2);
+    expect(instance.decodeAudioData).toHaveBeenCalledTimes(1);
+    expect(sources).toHaveLength(1);
   });
 });

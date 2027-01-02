@@ -109,7 +109,7 @@ export function checkForSettingsErrors(
 
   if (
     currSettings.targetTotalScore !== null &&
-    (Number.isNaN(currSettings.targetTotalScore) ||
+    (!Number.isFinite(currSettings.targetTotalScore) ||
       currSettings.targetTotalScore <= 0)
   ) {
     settingsErrors.push([
@@ -121,7 +121,7 @@ export function checkForSettingsErrors(
   if (
     currSettings.targetRoundScore === null ||
     currSettings.targetRoundScore === undefined ||
-    Number.isNaN(currSettings.targetRoundScore)
+    !Number.isFinite(currSettings.targetRoundScore)
   ) {
     settingsErrors.push([
       GameSettingErrors.INVALID_POINTS_TO_ADVANCE,
@@ -142,10 +142,29 @@ export function checkForSettingsErrors(
   return settingsErrors;
 }
 
-export function isClient(): boolean {
-  // Clients always have a pathname: /play/:gameID
-  // Hosts have / or /settings
-  return (window.location.pathname.match(/\//g) || []).length === 2;
+export function normalizePathname(
+  pathname: string = window.location.pathname,
+): string {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+export function getRemoteHostIDFromPathname(
+  pathname: string = window.location.pathname,
+): string | null {
+  const normalized = normalizePathname(pathname);
+  const match = /^\/play\/([^/]+)$/.exec(normalized);
+  return match ? match[1] : null;
+}
+
+export function isClient(pathname: string = window.location.pathname): boolean {
+  return getRemoteHostIDFromPathname(pathname) !== null;
+}
+
+export function isGameRoute(
+  pathname: string = window.location.pathname,
+): boolean {
+  const normalized = normalizePathname(pathname);
+  return normalized === "/" || isClient(normalized);
 }
 
 export function getHostInviteLink(hostID: string | null): string {

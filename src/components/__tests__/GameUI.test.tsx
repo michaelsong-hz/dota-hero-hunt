@@ -9,12 +9,15 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
+import ConnectionView from "@/components/GameClient/ConnectionView";
 import PlayerNameModal from "@/components/GameHost/PlayerNameModal";
 import LobbyView from "@/components/GameShared/LobbyView";
 import StatusBar from "@/components/GameShared/StatusBar";
 import TargetScore from "@/components/GameShared/TargetScore";
 import Header from "@/components/Header";
+import SharedModal from "@/components/Modals/SharedModal";
 import { GameStatus } from "@/models/GameStatus";
+import { OtherErrorTypes, RegularModals } from "@/models/Modals";
 import {
   openPlayerNameModal,
   resetApplication,
@@ -22,6 +25,7 @@ import {
 import { useAppStore } from "@/stores/useAppStore";
 import { initialGameSettings, useGameStore } from "@/stores/useGameStore";
 import { useSessionStore } from "@/stores/useSessionStore";
+import { mockMatchMedia } from "@/test/setup";
 
 describe("UI refinements", () => {
   beforeEach(() => {
@@ -272,5 +276,122 @@ describe("UI refinements", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /dark theme/i }));
     expect(themeGroup.style.getPropertyValue("--theme-index")).toBe("2");
+  });
+
+  it("hides winning particles when navigating to /about", () => {
+    window.history.replaceState({}, "", "/");
+    const { unmount } = render(<App />);
+
+    act(() => {
+      useGameStore.setState({
+        gameStatus: GameStatus.FINISHED,
+        statusText: "Victory!",
+        currentHeroes: [[0, 1, 2]],
+      });
+    });
+
+    expect(
+      document.body.querySelectorAll('[class*="fly"]').length,
+    ).toBeGreaterThanOrEqual(26);
+
+    fireEvent.click(screen.getByRole("link", { name: /^about$/i }));
+    expect(document.body.querySelectorAll('[class*="fly"]').length).toBe(0);
+
+    unmount();
+  });
+
+  it("clears PLAYER_NAME_MODAL state when PlayerNameModal unmounts", () => {
+    const { unmount } = render(<PlayerNameModal />);
+    act(() => {
+      openPlayerNameModal();
+    });
+    expect(useAppStore.getState().modalToShow).toBe(
+      RegularModals.PLAYER_NAME_MODAL,
+    );
+
+    unmount();
+    expect(useAppStore.getState().modalToShow).toBeNull();
+  });
+
+  it("validates empty and whitespace-only names in ConnectionView", () => {
+    render(<ConnectionView />);
+    const input = screen.getByLabelText("Set your player name");
+
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: /join game/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Please enter a player name.",
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(useSessionStore.getState().isJoiningGame).toBe(false);
+  });
+
+  it("focuses Try Again and animates exit for APP_VERSION_MISMATCH modal", async () => {
+    let finishAnimation!: () => void;
+    const animationFinished = new Promise<void>((resolve) => {
+      finishAnimation = resolve;
+    });
+
+    useAppStore
+      .getState()
+      .openModal(OtherErrorTypes.APP_VERSION_MISMATCH, ["Mismatch"]);
+
+    const { container } = render(
+      <MemoryRouter>
+        <SharedModal />
+      </MemoryRouter>,
+    );
+
+    const dialog = container.querySelector("dialog");
+    expect(dialog).not.toBeNull();
+    if (!dialog) return;
+
+    const tryAgainBtn = screen.getByRole("button", { name: "Try Again" });
+    expect(document.activeElement).toBe(tryAgainBtn);
+
+    Object.defineProperty(dialog, "getAnimations", {
+      configurable: true,
+      value: vi.fn(() => [{ finished: animationFinished }]),
+    });
+
+    fireEvent.click(tryAgainBtn);
+    expect(dialog).toHaveAttribute("data-closing");
+    expect(useAppStore.getState().modalToShow).toBe(
+      OtherErrorTypes.APP_VERSION_MISMATCH,
+    );
+
+    await act(async () => {
+      finishAnimation();
+      await animationFinished;
+    });
+
+    await waitFor(() => {
+      expect(useAppStore.getState().modalToShow).toBeNull();
+    });
+  });
+
+  it("updates Header system theme label live when OS theme changes", () => {
+    mockMatchMedia("dark");
+    useAppStore.getState().setThemePreference("system");
+
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /system theme \(currently dark\)/i }),
+    ).toBeInTheDocument();
+
+    act(() => {
+      mockMatchMedia("light");
+      useAppStore.getState().syncWithSystemTheme();
+    });
+
+    expect(
+      screen.getByRole("button", { name: /system theme \(currently light\)/i }),
+    ).toBeInTheDocument();
   });
 });

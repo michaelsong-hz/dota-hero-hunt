@@ -56,8 +56,24 @@ function UpdateMessage() {
 
   const handleReload = () => {
     setSWUpdateReady(false);
-    swRegistration?.waiting?.postMessage({ type: "SKIP_WAITING" });
-    window.location.reload();
+    const waitingWorker = swRegistration?.waiting;
+    if (!waitingWorker || !("serviceWorker" in navigator)) {
+      window.location.reload();
+      return;
+    }
+
+    let reloaded = false;
+    const reloadOnce = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", reloadOnce, {
+      once: true,
+    });
+    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    setTimeout(reloadOnce, 1000);
   };
 
   if (!swUpdateReady) {
@@ -65,8 +81,11 @@ function UpdateMessage() {
   }
 
   return (
-    <output className={`${styles.banner} page-enter`}>
-      <span>An update for Dota Hero Hunt is available!</span>
+    <section
+      aria-label="Application update"
+      className={`${styles.banner} page-enter`}
+    >
+      <span role="status">An update for Dota Hero Hunt is available!</span>
       <button
         type="button"
         className={styles.reloadButton}
@@ -74,7 +93,7 @@ function UpdateMessage() {
       >
         Reload now
       </button>
-    </output>
+    </section>
   );
 }
 

@@ -10,6 +10,7 @@ import LobbyView from "@/components/GameShared/LobbyView";
 import NotFoundPage from "@/components/NotFoundPage";
 import { GameStatus } from "@/models/GameStatus";
 import { useGameStore } from "@/stores/useGameStore";
+import { isGameRoute } from "@/utils/utilities";
 import { buildWinParticles, type WinParticle } from "@/utils/winParticles";
 
 function AppRoutes() {
@@ -31,6 +32,7 @@ function AppRoutes() {
   return (
     <>
       {winningIcons.length > 0 &&
+        isGameRoute(location.pathname) &&
         typeof document !== "undefined" &&
         createPortal(
           <div aria-hidden="true">

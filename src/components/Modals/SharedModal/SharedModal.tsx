@@ -1,25 +1,13 @@
 import { captureException, setContext } from "@sentry/react";
-import { useNavigate } from "react-router";
 
 import ErrorModal from "@/components/Modals/ErrorModal";
 import { OtherErrorTypes, RegularModals } from "@/models/Modals";
 import { PeerJSErrorTypes } from "@/models/PeerErrors";
-import { resetApplication } from "@/services/gameController";
 import { useAppStore } from "@/stores/useAppStore";
 import ui from "@/styles/ui.module.css";
 
 function SharedModal() {
-  const navigate = useNavigate();
   const modalToShow = useAppStore((state) => state.modalToShow);
-
-  const handleHide = () => {
-    resetApplication();
-  };
-
-  const handleReturnHome = () => {
-    resetApplication();
-    navigate("/");
-  };
 
   const handleRefresh = () => {
     window.location.reload();
@@ -107,7 +95,7 @@ function SharedModal() {
           title="Application Version Mismatch"
           bodyText={[]}
           isDismissible
-          footer={
+          footer={({ handleHide, handleReturnHome }) => (
             <>
               <button
                 type="button"
@@ -125,13 +113,14 @@ function SharedModal() {
               </button>
               <button
                 type="button"
+                data-autofocus=""
                 className={`${ui.button} ${ui.buttonPrimary}`}
                 onClick={handleHide}
               >
                 Try Again
               </button>
             </>
-          }
+          )}
         />
       );
     default: {
@@ -151,6 +140,7 @@ function SharedModal() {
           footer={
             <button
               type="button"
+              data-autofocus=""
               className={`${ui.button} ${ui.buttonPrimary}`}
               onClick={handleRefresh}
             >

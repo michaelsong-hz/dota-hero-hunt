@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 
 import HeroIcon from "@/components/GameShared/HeroIcon";
 import HeroIconStarting from "@/components/GameShared/HeroIconStarting";
@@ -17,16 +17,6 @@ function HeroGrid() {
   const gameCols = useGameStore((state) => state.gameSettings.columns);
 
   const [loading, setLoading] = useState(true);
-  const isAnimatingCountdownOut = useRef(false);
-
-  const prevGameStatus = useRef(gameStatus);
-  if (
-    prevGameStatus.current === GameStatus.PLAYING_COUNTDOWN &&
-    gameStatus === GameStatus.LOBBY
-  ) {
-    isAnimatingCountdownOut.current = true;
-  }
-  prevGameStatus.current = gameStatus;
 
   useEffect(() => {
     let cancelled = false;
@@ -55,9 +45,7 @@ function HeroGrid() {
     };
   }, [currentHeroes]);
 
-  const showCountdown =
-    gameStatus === GameStatus.PLAYING_COUNTDOWN ||
-    isAnimatingCountdownOut.current;
+  const showCountdown = gameStatus === GameStatus.PLAYING_COUNTDOWN;
 
   const flatHeroes = currentHeroes.flat();
   const cols =

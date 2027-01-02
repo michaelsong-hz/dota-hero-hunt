@@ -19,7 +19,9 @@ import {
   getAppVersion,
   getPeerConfig,
   getPlayerNameFromConn,
+  getRemoteHostIDFromPathname,
   getVersionFromConn,
+  normalizePathname,
 } from "@/utils/utilities";
 
 export interface HostPeerCallbacks {
@@ -35,11 +37,23 @@ export interface ClientPeerCallbacks {
 
 let hostPeer: Peer | null = null;
 let clientPeer: Peer | null = null;
-const invalidConnLabels = new Set<string>();
 const hostClientConnections = new Set<ClientDataConnection>();
+const pendingRejectTimers = new Set<ReturnType<typeof setTimeout>>();
 let activeHostConnection: HostDataConnection | null = null;
 let isCleaningUpHost = false;
 let isCleaningUpClient = false;
+
+function scheduleRejectedClose(conn: ClientDataConnection): void {
+  const timer = setTimeout(() => {
+    pendingRejectTimers.delete(timer);
+    try {
+      conn.close();
+    } catch {
+      // Ignore close errors
+    }
+  }, 500);
+  pendingRejectTimers.add(timer);
+}
 
 function destroyPeer(peer: Peer | null): void {
   if (!peer) return;
@@ -58,8 +72,11 @@ function destroyPeer(peer: Peer | null): void {
 export function cleanupHostPeer(): void {
   if (isCleaningUpHost) return;
   isCleaningUpHost = true;
+  for (const timer of pendingRejectTimers) {
+    clearTimeout(timer);
+  }
+  pendingRejectTimers.clear();
   hostClientConnections.clear();
-  invalidConnLabels.clear();
   destroyPeer(hostPeer);
   hostPeer = null;
   isCleaningUpHost = false;
@@ -120,28 +137,28 @@ export function startHostPeer(callbacks: HostPeerCallbacks): void {
       const currentPlayers = { ...gameState.players };
 
       if (incomingVersion !== appVersion) {
-        invalidConnLabels.add(incomingConn.label);
         incomingConn.send({
           type: HostTypeConstants.APP_VERSION_MISMATCH,
           hostVersion: appVersion,
           clientVersion: incomingVersion,
         });
+        scheduleRejectedClose(incomingConn);
         return;
       }
 
       if (incomingPlayerName in currentPlayers || incomingPlayerName === "") {
-        invalidConnLabels.add(incomingConn.label);
         incomingConn.send({
           type: HostTypeConstants.PLAYER_NAME_TAKEN,
           currentPlayers: Object.keys(currentPlayers),
         });
+        scheduleRejectedClose(incomingConn);
         return;
       }
 
       hostClientConnections.add(incomingConn);
 
       const gameSettings =
-        window.location.pathname === "/settings"
+        normalizePathname() === "/settings"
           ? gameState.modifiedGameSettings
           : gameState.gameSettings;
 
@@ -172,13 +189,16 @@ export function startHostPeer(callbacks: HostPeerCallbacks): void {
     });
 
     incomingConn.on("data", (data) => {
+      if (!hostClientConnections.has(incomingConn)) {
+        return;
+      }
       const fromPlayerName = getPlayerNameFromConn(incomingConn);
       callbacks.onClientAction(data as ClientTypes, fromPlayerName);
     });
 
     incomingConn.on("close", () => {
-      hostClientConnections.delete(incomingConn);
-      if (!invalidConnLabels.has(incomingConn.label)) {
+      const wasAccepted = hostClientConnections.delete(incomingConn);
+      if (wasAccepted && !isCleaningUpHost) {
         const playerToRemove = getPlayerNameFromConn(incomingConn);
         const currentPlayers = { ...useGameStore.getState().players };
         delete currentPlayers[playerToRemove];
@@ -187,8 +207,6 @@ export function startHostPeer(callbacks: HostPeerCallbacks): void {
           type: HostTypeConstants.UPDATE_PLAYERS_LIST,
           players: currentPlayers,
         });
-      } else {
-        invalidConnLabels.delete(incomingConn.label);
       }
     });
 
@@ -232,22 +250,21 @@ export function startHostPeer(callbacks: HostPeerCallbacks): void {
   });
 }
 
-function getRemoteHostIDFromLocation(): string {
-  return window.location.pathname.split("/").slice(-1)[0] ?? "";
-}
-
 export function startClientPeer(callbacks: ClientPeerCallbacks): void {
   cleanupClientPeer();
   clientPeer = new Peer(getPeerConfig());
 
   clientPeer.on("open", () => {
     if (!clientPeer) return;
-    const hostConnection = clientPeer.connect(getRemoteHostIDFromLocation(), {
-      metadata: {
-        playerName: useAppStore.getState().playerName,
-        version: getAppVersion(),
+    const hostConnection = clientPeer.connect(
+      getRemoteHostIDFromPathname() ?? "",
+      {
+        metadata: {
+          playerName: useAppStore.getState().playerName,
+          version: getAppVersion(),
+        },
       },
-    }) as HostDataConnection;
+    ) as HostDataConnection;
 
     activeHostConnection = hostConnection;
 
@@ -271,9 +288,9 @@ export function startClientPeer(callbacks: ClientPeerCallbacks): void {
     hostConnection.on("error", (error) => {
       const typedError = error as unknown as PeerError;
       if (
-        activeHostConnection !== null &&
+        useSessionStore.getState().remoteHostID !== null &&
         typedError.type === undefined &&
-        typedError.message.startsWith("Negotiation of connection to")
+        typedError.message?.startsWith("Negotiation of connection to")
       ) {
         typedError.type = PeerJSErrorTypes.LOST_CONN_TO_HOST;
       } else {

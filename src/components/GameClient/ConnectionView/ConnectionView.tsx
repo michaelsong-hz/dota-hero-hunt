@@ -1,5 +1,5 @@
 import { Loader2, LogIn } from "lucide-react";
-import { type FormEvent, useId } from "react";
+import { type FormEvent, useId, useState } from "react";
 
 import {
   startClientJoin,
@@ -14,12 +14,27 @@ function ConnectionView() {
   const playerName = useAppStore((state) => state.playerName);
   const isJoiningGame = useSessionStore((state) => state.isJoiningGame);
   const isNameTaken = useSessionStore((state) => state.isNameTaken);
+  const [isNameEmpty, setIsNameEmpty] = useState(false);
 
   const inputId = useId();
   const errorId = useId();
 
+  const hasError = isNameEmpty || isNameTaken;
+  let errorMessage = "";
+  if (isNameEmpty) {
+    errorMessage = "Please enter a player name.";
+  } else if (isNameTaken) {
+    errorMessage =
+      "This player name has already been taken. Please choose a different name.";
+  }
+
   const handleJoin = (event: FormEvent) => {
     event.preventDefault();
+    if (playerName.trim() === "") {
+      setIsNameEmpty(true);
+      return;
+    }
+    setIsNameEmpty(false);
     startClientJoin();
   };
 
@@ -38,17 +53,19 @@ function ConnectionView() {
             autoComplete="nickname"
             placeholder="Enter your name"
             value={playerName}
-            aria-invalid={isNameTaken}
-            aria-describedby={isNameTaken ? errorId : undefined}
+            aria-invalid={hasError}
+            aria-describedby={hasError ? errorId : undefined}
             className={`${ui.input} ${styles.input} ${
-              isNameTaken ? ui.inputInvalid : ""
+              hasError ? ui.inputInvalid : ""
             }`}
-            onChange={(event) => updateClientPlayerName(event.target.value)}
+            onChange={(event) => {
+              setIsNameEmpty(false);
+              updateClientPlayerName(event.target.value);
+            }}
           />
-          {isNameTaken && (
+          {hasError && (
             <p id={errorId} className={ui.errorText} role="alert">
-              This player name has already been taken. Please choose a different
-              name.
+              {errorMessage}
             </p>
           )}
         </div>

@@ -70,7 +70,11 @@ class AudioService {
     this.rawBuffers.clear();
     this.scratchBuffer = null;
     this.masterGain = null;
+    const currentContext = this.context;
     this.context = null;
+    void currentContext?.close?.()?.catch(() => {
+      // Ignore close errors during teardown
+    });
   }
 
   private applyMasterGain(context: AudioContext): void {
@@ -219,6 +223,7 @@ class AudioService {
     const promise = fetch(prependCDN(entry.url))
       .then((response) => {
         if (!response.ok) {
+          this.rawBuffers.delete(soundEffect);
           return null;
         }
         return response.arrayBuffer();

@@ -49,6 +49,9 @@ function registerValidSW(swUrl: string, swEvent: SWConfig): void {
     .register(swUrl)
     .then((registration) => {
       swEvent(SWRegistrationStatus.REGISTERED, registration);
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        swEvent(SWRegistrationStatus.UPDATE_FOUND, registration);
+      }
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) {
@@ -57,7 +60,6 @@ function registerValidSW(swUrl: string, swEvent: SWConfig): void {
         installingWorker.onstatechange = () => {
           if (installingWorker.state === "installed") {
             if (navigator.serviceWorker.controller) {
-              registration.waiting?.postMessage({ type: "SKIP_WAITING" });
               swEvent(SWRegistrationStatus.UPDATE_FOUND, registration);
             } else {
               swEvent(SWRegistrationStatus.SUCCESS, registration);

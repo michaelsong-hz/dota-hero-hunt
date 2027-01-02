@@ -311,10 +311,22 @@ export function openPlayerNameModal(): void {
   useAppStore.getState().openModal(RegularModals.PLAYER_NAME_MODAL);
 }
 
+function resetPlayersToLocalHost(): void {
+  const { playerName } = useAppStore.getState();
+  const nextPlayers: Record<string, PlayerState> = playerName
+    ? { [playerName]: { score: 0, isDisabled: false } }
+    : {};
+  useGameStore.getState().updatePlayersList(nextPlayers);
+}
+
 function handleHostForceDisconnect(modal: Modals, message?: string[]): void {
   clearGameTimers();
   cleanupHostPeer();
-  useSessionStore.getState().setIsGeneratingLink(false);
+  const session = useSessionStore.getState();
+  session.setHostID(null);
+  session.setIsGeneratingLink(false);
+  useAppStore.getState().setIsInviteLinkCopied(false);
+  resetPlayersToLocalHost();
   useAppStore.getState().openModal(modal, message);
 }
 
@@ -370,6 +382,7 @@ export function stopHosting(): void {
   cleanupHostPeer();
   useSessionStore.getState().setHostID(null);
   useAppStore.getState().setIsInviteLinkCopied(false);
+  resetPlayersToLocalHost();
 }
 
 export function submitPlayerName(submittedPlayerName: string): void {
@@ -544,11 +557,15 @@ export function startClientJoin(): void {
     return;
   }
 
+  const trimmedName = useAppStore.getState().playerName.trim();
+  if (trimmedName === "") {
+    return;
+  }
+
   session.setIsJoiningGame(true);
   session.setIsNameTaken(false);
 
-  const playerName = useAppStore.getState().playerName;
-  useAppStore.getState().setPlayerName(playerName, true);
+  useAppStore.getState().setPlayerName(trimmedName, true);
 
   startClientPeer({
     onHostMessage: handleHostMessage,

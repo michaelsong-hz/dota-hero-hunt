@@ -41,6 +41,7 @@ export function openDialog(dialog: HTMLDialogElement): void {
   dialog.removeAttribute("data-closing");
   if (!dialog.open) {
     dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }
 }
 
