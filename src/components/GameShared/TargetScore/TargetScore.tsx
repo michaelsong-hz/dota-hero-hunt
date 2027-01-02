@@ -1,44 +1,48 @@
-import { faInfinity } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React from "react";
+import { Infinity as InfinityIcon } from "lucide-react";
 
-import { useAppSelector } from "hooks/useStore";
-import { selectPlayers, selectTargetTotalScore } from "store/game/gameSlice";
-import { isSinglePlayer } from "store/host/hostSlice";
+import { useGameStore } from "@/stores/useGameStore";
+import { isSinglePlayerMode, useSessionStore } from "@/stores/useSessionStore";
+import styles from "./TargetScore.module.css";
 
-function TargetScore(): JSX.Element {
-  const targetTotalScore = useAppSelector(selectTargetTotalScore);
-  const players = useAppSelector(selectPlayers);
-  const isSingleP = useAppSelector(isSinglePlayer);
+function TargetScore() {
+  const targetTotalScore = useGameStore(
+    (state) => state.gameSettings.targetTotalScore,
+  );
+  const players = useGameStore((state) => state.players);
+  const hostID = useSessionStore((state) => state.hostID);
 
-  let score: JSX.Element;
+  const isSingleP = isSinglePlayerMode(hostID);
+  const firstPlayerScore = Object.values(players)[0]?.score ?? 0;
 
-  if (targetTotalScore === null) {
-    score = (
-      <FontAwesomeIcon
-        className={isSingleP ? "" : "target-score-score-infinity"}
-        icon={faInfinity}
-      />
-    );
-  } else {
-    score = <>{targetTotalScore}</>;
-  }
-
-  let currentScore;
   if (isSingleP) {
-    for (const key in players) {
-      currentScore = `Score: ${players[key].score} / `;
-    }
-  } else {
-    currentScore = "Score to win: ";
+    return (
+      <div className={styles.singleScorePill}>
+        <span className={styles.singleScoreLabel}>Score</span>
+        <span className={styles.singleScoreValues}>
+          <span className={styles.singleScoreCurrent}>{firstPlayerScore}</span>
+          <span className={styles.singleScoreDivider}>/</span>
+          <span className={styles.singleScoreTarget}>
+            {targetTotalScore === null ? (
+              <InfinityIcon size={18} aria-label="Endless" />
+            ) : (
+              targetTotalScore
+            )}
+          </span>
+        </span>
+      </div>
+    );
   }
 
   return (
-    <div className="d-flex flex-row align-items-center justify-content-center">
-      <h3 className="mb-0">
-        {currentScore}
-        {score}
-      </h3>
+    <div className={styles.score}>
+      <span>Score to win:</span>
+      <span className={styles.highlight}>
+        {targetTotalScore === null ? (
+          <InfinityIcon size={24} aria-label="Endless" />
+        ) : (
+          targetTotalScore
+        )}
+      </span>
     </div>
   );
 }

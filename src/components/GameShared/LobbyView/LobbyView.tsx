@@ -1,147 +1,68 @@
-import { faSignOutAlt } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMediaQuery } from "@react-hook/media-query";
-import React, { useEffect, useRef, useState } from "react";
-import { Button, Container } from "react-bootstrap";
-import { Link } from "react-router-dom";
-import { useTransition, animated } from "react-spring";
+import { LogOut } from "lucide-react";
+import { useEffect } from "react";
+import { Link } from "react-router";
 
-import PlayerNameModal from "components/GameHost/PlayerNameModal";
-import ConnectedPlayers from "components/GameShared/ConnectedPlayers";
-import LobbyInvite from "components/GameShared/LobbyInvite";
-import GameSettings from "components/GameShared/Settings";
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
-import { selectIsDark } from "store/application/applicationSlice";
-import { resetApplication } from "store/application/applicationThunks";
-import { selectGameSettings } from "store/game/gameSlice";
-import { isSinglePlayer } from "store/host/hostSlice";
-import { visitLobbyPage } from "store/host/hostThunks";
-import { MediaQueries } from "utils/constants";
-import { appendTheme, convertRemToPixels, isClient } from "utils/utilities";
+import PlayerNameModal from "@/components/GameHost/PlayerNameModal";
+import ConnectedPlayers from "@/components/GameShared/ConnectedPlayers";
+import LobbyInvite from "@/components/GameShared/LobbyInvite";
+import GameSettings from "@/components/GameShared/Settings";
+import { resetApplication, visitLobbyPage } from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import { useGameStore } from "@/stores/useGameStore";
+import { isSinglePlayerMode, useSessionStore } from "@/stores/useSessionStore";
+import ui from "@/styles/ui.module.css";
+import { isClient } from "@/utils/utilities";
+import styles from "./LobbyView.module.css";
 
-function LobbyView(): JSX.Element {
-  const isSingleP = useAppSelector(isSinglePlayer);
-  const isDark = useAppSelector(selectIsDark);
-  const gameSettings = useAppSelector(selectGameSettings);
+function LobbyView() {
+  const hostID = useSessionStore((state) => state.hostID);
 
-  const dispatch = useAppDispatch();
+  const isSingleP = isSinglePlayerMode(hostID);
+  const clientMode = isClient();
 
-  const playersPanelRef = useRef<HTMLDivElement>(null);
-  const [showPlayersPanel, setShowPlayersPanel] = useState(
-    isSingleP ? false : true
-  );
-  const [playersPanelAnimation, setPlayersPanelAnimation] = useState(false);
-
-  const isMDPlus = useMediaQuery(MediaQueries.MD);
-  const playersTransition = useTransition(showPlayersPanel, {
-    from: () => {
-      if (isMDPlus)
-        return {
-          marginLeft: convertRemToPixels(-16) + "px",
-          opacity: 0,
-        };
-
-      return {
-        marginTop: "-100px",
-        opacity: 0,
-      };
-    },
-    enter: () => {
-      if (isMDPlus)
-        return {
-          marginLeft: "0px",
-          opacity: 1,
-        };
-
-      return {
-        marginTop: "0px",
-        opacity: 1,
-      };
-    },
-    leave: () => {
-      if (isMDPlus) {
-        let currentWidth = 0;
-        if (playersPanelRef.current)
-          currentWidth =
-            playersPanelRef.current.clientWidth + convertRemToPixels(1);
-        return {
-          marginLeft: `-${currentWidth}px`,
-          opacity: 0,
-        };
-      }
-
-      let currentHeight = 0;
-      if (playersPanelRef.current)
-        currentHeight =
-          playersPanelRef.current.clientHeight + convertRemToPixels(1);
-      return {
-        marginTop: `-${currentHeight}px`,
-        opacity: 0,
-      };
-    },
-  });
-
-  useEffect(() => {
-    if (!isClient()) dispatch(visitLobbyPage(gameSettings));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Animations for the player panel
   useEffect(() => {
     if (!isClient()) {
-      if (isSingleP === false && showPlayersPanel === false) {
-        // If we started hosting
-        setShowPlayersPanel(true);
-        setPlayersPanelAnimation(true);
-      } else if (isSingleP === true && showPlayersPanel === true) {
-        // If we stopped hosting
-        setShowPlayersPanel(false);
-        setPlayersPanelAnimation(true);
-      }
+      visitLobbyPage(useGameStore.getState().gameSettings);
     }
-  }, [isSingleP, showPlayersPanel]);
+
+    return () => {
+      useAppStore.getState().setIsInviteLinkCopied(false);
+    };
+  }, []);
 
   return (
-    <Container fluid="xl" className="mt-3">
+    <div className={styles.wrapper}>
       <PlayerNameModal />
 
-      <div className="d-flex flex-column">
-        {isClient() && (
-          <Link to="/" className="lobby-view-disconnect">
-            <Button
-              variant={appendTheme("danger", isDark)}
-              className="mb-1"
-              onClick={() => dispatch(resetApplication())}
-            >
-              <FontAwesomeIcon icon={faSignOutAlt} className="mr-1" />
-              Disconnect
-            </Button>
+      {clientMode && (
+        <div className={styles.disconnectRow}>
+          <Link
+            to="/"
+            className={`${ui.button} ${ui.buttonDanger}`}
+            onClick={resetApplication}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            <span>Disconnect</span>
           </Link>
-        )}
-        <div className="d-flex lobby-view-panels">
-          {playersTransition(
-            (styles, item) =>
-              item && (
-                <animated.div
-                  ref={playersPanelRef}
-                  className={`${appendTheme("content-holder", isDark)} `}
-                  style={playersPanelAnimation ? styles : undefined}
-                >
-                  <ConnectedPlayers />
-                </animated.div>
-              )
-          )}
-          <div className="d-flex flex-column lobby-view-inner-panels">
-            <div>
-              <LobbyInvite />
-            </div>
-            <div>
-              <GameSettings />
-            </div>
+        </div>
+      )}
+
+      <div className={styles.panels}>
+        <div
+          className={styles.playersSlot}
+          data-open={!isSingleP}
+          inert={isSingleP || undefined}
+        >
+          <div className={styles.playersSlotInner}>
+            <ConnectedPlayers />
           </div>
-        </div>{" "}
+        </div>
+        <div className={styles.innerPanels}>
+          <LobbyInvite />
+          <GameSettings />
+        </div>
       </div>
-    </Container>
+    </div>
   );
 }
 

@@ -1,142 +1,121 @@
-import {
-  faExternalLinkAlt,
-  faLink,
-  faUserPlus,
-  faUserTimes,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React from "react";
-import { Button, Col, Row } from "react-bootstrap";
+import { Link2, Share2, UserPlus, UserX } from "lucide-react";
 
-import { useAppSelector, useAppDispatch } from "hooks/useStore";
+import { startHosting, stopHosting } from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import { isSinglePlayerMode, useSessionStore } from "@/stores/useSessionStore";
+import ui from "@/styles/ui.module.css";
 import {
-  selectIsDark,
-  selectIsInviteLinkCopied,
-  setIsInviteLinkCopied,
-} from "store/application/applicationSlice";
-import {
-  isSinglePlayer,
-  selectHostID,
-  selectIsGeneratingLink,
-} from "store/host/hostSlice";
-import { startHosting, stopHosting } from "store/host/hostThunks";
-import {
-  appendTheme,
   getClientInviteLink,
   getHostInviteLink,
   isClient,
-} from "utils/utilities";
+} from "@/utils/utilities";
+import styles from "./LobbyInvite.module.css";
 
-function LobbyInvite(): JSX.Element {
-  const isSingleP = useAppSelector(isSinglePlayer);
-  const hostID = useAppSelector(selectHostID);
-  const isGeneratingLink = useAppSelector(selectIsGeneratingLink);
-  const isInviteLinkCopied = useAppSelector(selectIsInviteLinkCopied);
-  const isDark = useAppSelector(selectIsDark);
+function LobbyInvite() {
+  const hostID = useSessionStore((state) => state.hostID);
+  const isGeneratingLink = useSessionStore((state) => state.isGeneratingLink);
+  const isInviteLinkCopied = useAppStore((state) => state.isInviteLinkCopied);
+  const setIsInviteLinkCopied = useAppStore(
+    (state) => state.setIsInviteLinkCopied,
+  );
 
-  const dispatch = useAppDispatch();
+  const isSingleP = isSinglePlayerMode(hostID);
+  const clientMode = isClient();
 
-  function getHeaderText(): string {
-    if (isSingleP === true && isGeneratingLink === true) {
-      return "Generating Invite Link...";
-    }
-    return "Invite Your Friends!";
-  }
+  const headingText =
+    isSingleP && isGeneratingLink
+      ? "Generating Invite Link..."
+      : "Invite Your Friends";
 
-  function getStopHostingButton() {
-    if (!isSingleP && !isClient())
-      return (
-        <Button
-          className="lobby-invite-actions-host mr-2"
-          disabled={isGeneratingLink}
-          variant={appendTheme("danger", isDark)}
-          onClick={() => dispatch(stopHosting())}
-        >
-          <FontAwesomeIcon icon={faUserTimes} className="mr-1" />
-          Stop Hosting
-        </Button>
-      );
-    return <></>;
-  }
+  const getInviteLink = () =>
+    clientMode ? getClientInviteLink() : getHostInviteLink(hostID);
 
-  function getInviteLink() {
-    if (isClient()) {
-      return getClientInviteLink();
-    }
-    return getHostInviteLink(hostID);
-  }
+  const handleShare = () => {
+    void navigator
+      .share?.({
+        title: "Invite link for Dota Hero Hunt",
+        text: "Let's play Dota Hero Hunt together!",
+        url: getInviteLink(),
+      })
+      .catch(() => {
+        // Ignore user-cancelled share sheets
+      });
+  };
 
-  function handleShare() {
-    navigator.share({
-      title: "Invite link for Dota Hero Hunt",
-      text: "Let's play Dota Hero Hunt together!",
-      url: getInviteLink(),
-    });
-  }
-
-  function handleCopy() {
-    navigator.clipboard.writeText(getInviteLink());
-    dispatch(setIsInviteLinkCopied(true));
-  }
-
-  function getShareActions() {
-    return (
-      <>
-        {navigator.share !== undefined && (
-          <Button
-            className="mr-2"
-            variant={appendTheme("secondary", isDark)}
-            onClick={() => handleShare()}
-          >
-            <FontAwesomeIcon icon={faExternalLinkAlt} className="mr-1" />
-            Share
-          </Button>
-        )}
-        <Button
-          variant={appendTheme("secondary", isDark)}
-          onClick={() => handleCopy()}
-        >
-          <FontAwesomeIcon icon={faLink} className="mr-1" />
-          Copy Link
-        </Button>
-      </>
-    );
-  }
+  const handleCopy = () => {
+    void navigator.clipboard
+      ?.writeText(getInviteLink())
+      .then(() => {
+        setIsInviteLinkCopied(true);
+      })
+      .catch(() => {
+        // Ignore clipboard errors in unsupported contexts
+      });
+  };
 
   return (
-    <div className={`${appendTheme("content-holder", isDark)} px-3 py-2`}>
-      <Row>
-        <Col className="lobby-invite d-flex">
-          <h3 className="lobby-invite-text mr-auto">{getHeaderText()}</h3>
-          <div className="lobby-invite-actions d-flex">
-            {isSingleP === true ? (
-              <Button
-                disabled={isGeneratingLink === true}
-                variant={appendTheme("secondary", isDark)}
-                onClick={() => dispatch(startHosting())}
+    <section className={`${ui.panel} ${styles.card}`}>
+      <div className={styles.row}>
+        <h2 className={styles.heading}>{headingText}</h2>
+        <div
+          key={isSingleP ? "single" : "multi"}
+          className={`${styles.actions} ${styles.actionsFade}`}
+        >
+          {isSingleP ? (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.buttonSecondary}`}
+              disabled={isGeneratingLink}
+              onClick={startHosting}
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              <span>Generate Invite Link</span>
+            </button>
+          ) : (
+            <>
+              {!clientMode && (
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.buttonDanger}`}
+                  disabled={isGeneratingLink}
+                  onClick={stopHosting}
+                >
+                  <UserX size={16} aria-hidden="true" />
+                  <span>Stop Hosting</span>
+                </button>
+              )}
+              {typeof navigator !== "undefined" &&
+                typeof navigator.share === "function" && (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.buttonSecondary}`}
+                    onClick={handleShare}
+                  >
+                    <Share2 size={16} aria-hidden="true" />
+                    <span>Share</span>
+                  </button>
+                )}
+              <button
+                type="button"
+                className={`${ui.button} ${ui.buttonSecondary}`}
+                onClick={handleCopy}
               >
-                <FontAwesomeIcon icon={faUserPlus} className="mr-1" />
-                Generate Invite Link
-              </Button>
-            ) : (
-              <>
-                <div>{getStopHostingButton()}</div>
-                <div>{getShareActions()}</div>
-              </>
-            )}
-          </div>
-        </Col>
-      </Row>
-      {isInviteLinkCopied === true && (
-        <Row className="slide-down-appear">
-          <Col>
-            <p className="lobby-invite-copy mt-1 mb-0">
-              Link copied to clipboard
-            </p>
-          </Col>
-        </Row>
-      )}
-    </div>
+                <Link2 size={16} aria-hidden="true" />
+                <span>Copy Link</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <output
+        className={styles.copiedHint}
+        data-open={isInviteLinkCopied}
+        aria-hidden={!isInviteLinkCopied}
+      >
+        {isInviteLinkCopied ? "Link copied to clipboard" : "\u00A0"}
+      </output>
+    </section>
   );
 }
 

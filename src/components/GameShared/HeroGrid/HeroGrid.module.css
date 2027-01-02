@@ -1,0 +1,12 @@
+.container {
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 6), minmax(0, 60px));
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  margin: 0 auto;
+}

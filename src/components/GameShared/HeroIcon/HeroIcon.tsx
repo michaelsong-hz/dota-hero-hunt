@@ -1,120 +1,72 @@
-import React, { useEffect, useRef, useState } from "react";
-
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
-import { GameStatus } from "models/GameStatus";
-import { ClientTypeConstants } from "models/MessageClientTypes";
+import { GameStatus } from "@/models/GameStatus";
 import {
-  selectIsDark,
-  selectPlayerName,
-} from "store/application/applicationSlice";
-import { clientPeerSendAction } from "store/client/clientActions";
-import {
-  selectGameStatus,
-  selectInvalidIcons,
-  selectSelectedIcons,
-  selectTargetHeroes,
-} from "store/game/gameSlice";
-import { addSelectedIcon } from "store/host/hostThunks";
-import { appendTheme, isClient, isDevCheatsEnabled } from "utils/utilities";
+  addSelectedIcon,
+  sendClientIconSelection,
+} from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import { useGameStore } from "@/stores/useGameStore";
+import { isClient, isDevCheatsEnabled } from "@/utils/utilities";
+import styles from "./HeroIcon.module.css";
 
 interface HeroIconProps {
   src: string;
   heroNumber: number;
+  tileIndex: number;
 }
 
-function HeroIcon(props: HeroIconProps): JSX.Element {
-  const { src, heroNumber } = props;
+function HeroIcon({ src, heroNumber, tileIndex }: HeroIconProps) {
+  const playerName = useAppStore((state) => state.playerName);
+  const gameStatus = useGameStore((state) => state.gameStatus);
+  const selectedIcons = useGameStore((state) => state.selectedIcons);
+  const invalidIcons = useGameStore((state) => state.invalidIcons);
+  const targetHeroes = useGameStore((state) => state.targetHeroes);
 
-  const isDark = useAppSelector(selectIsDark);
-  const playerNameHost = useAppSelector(selectPlayerName);
+  const isValid = selectedIcons.includes(heroNumber);
+  const isInvalid = invalidIcons.includes(heroNumber);
+  const isDevTarget = isDevCheatsEnabled() && targetHeroes.includes(heroNumber);
+  const isRotating =
+    gameStatus === GameStatus.PLAYING_ROUND_END ||
+    gameStatus === GameStatus.FINISHED;
 
-  const gameStatus = useAppSelector(selectGameStatus);
-  const invalidIcons = useAppSelector(selectInvalidIcons);
-  const selectedIcons = useAppSelector(selectSelectedIcons);
-  const targetHeroes = useAppSelector(selectTargetHeroes);
-
-  const dispatch = useAppDispatch();
-
-  const [isHighlightedValid, setIsHighlightedValid] = useState(false);
-  const [isHighlightedInvalid, setIsHighlightedInvalid] = useState(false);
-
-  // Clear the selected icons between rounds
-  const prevGameStatus = useRef(gameStatus);
-  useEffect(() => {
-    if (
-      prevGameStatus.current !== GameStatus.PLAYING &&
-      gameStatus === GameStatus.PLAYING
-    ) {
-      setIsHighlightedValid(false);
-      setIsHighlightedInvalid(false);
-    }
-    prevGameStatus.current = gameStatus;
-  }, [gameStatus]);
-
-  useEffect(() => {
-    if (selectedIcons.has(heroNumber)) {
-      setIsHighlightedValid(true);
-    } else if (invalidIcons.has(heroNumber)) {
-      setIsHighlightedInvalid(true);
-    }
-  }, [heroNumber, invalidIcons, selectedIcons]);
-
-  function getImageWrapperClassName(): string {
-    if (isHighlightedValid) {
-      return appendTheme("hero-icon-wrapper hero-icon-wrapper-valid", isDark);
-    } else if (isHighlightedInvalid) {
-      return appendTheme("hero-icon-wrapper hero-icon-wrapper-invalid", isDark);
-    }
-
-    // Make development easier by highlighting icons to find
-    if (isDevCheatsEnabled()) {
-      if (targetHeroes.find((element) => element === heroNumber)) {
-        return "hero-icon-wrapper hero-icon-wrapper-dev";
-      }
-    }
-
-    return "hero-icon-wrapper";
+  const tileClasses = [styles.tile];
+  if (isValid) {
+    tileClasses.push(styles.tileValid);
+  } else if (isInvalid) {
+    tileClasses.push(styles.tileInvalid);
+  } else if (isDevTarget) {
+    tileClasses.push(styles.tileDev);
   }
 
-  function getImageClassName(): string {
-    let baseName = "hero-icon";
-
-    if (isHighlightedInvalid) {
-      baseName += " hero-icon-invalid";
-    }
-
-    if (
-      gameStatus === GameStatus.PLAYING_ROUND_END ||
-      gameStatus === GameStatus.FINISHED
-    ) {
-      baseName += " hero-icon-rotate";
-    }
-    return baseName;
+  const iconClasses = [styles.icon];
+  if (isInvalid) {
+    iconClasses.push(styles.iconInvalid);
+  }
+  if (isRotating) {
+    iconClasses.push(styles.iconRotate);
   }
 
-  function handleClick(): void {
+  const handleClick = () => {
     if (isClient()) {
-      dispatch(
-        clientPeerSendAction({
-          type: ClientTypeConstants.PLAYER_ACTION,
-          selected: heroNumber,
-        })
-      );
+      sendClientIconSelection(heroNumber);
     } else {
-      dispatch(addSelectedIcon(heroNumber, playerNameHost));
+      addSelectedIcon(heroNumber, playerName);
     }
-  }
+  };
 
   return (
-    <div className={getImageWrapperClassName()}>
+    <button
+      type="button"
+      className={tileClasses.join(" ")}
+      aria-label={`Hero portrait ${tileIndex + 1}`}
+      onClick={handleClick}
+    >
       <img
-        className={getImageClassName()}
+        className={iconClasses.join(" ")}
         src={src}
-        onClick={handleClick}
-        alt="hero icon"
-        draggable="false"
-      ></img>
-    </div>
+        alt=""
+        draggable={false}
+      />
+    </button>
   );
 }
 

@@ -1,105 +1,81 @@
-import { faSignInAlt } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React from "react";
-import { Col, Spinner } from "react-bootstrap";
-import Button from "react-bootstrap/Button";
-import Form from "react-bootstrap/Form";
-import Row from "react-bootstrap/Row";
+import { Loader2, LogIn } from "lucide-react";
+import { type FormEvent, useId } from "react";
 
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
 import {
-  selectIsDark,
-  selectPlayerName,
-} from "store/application/applicationSlice";
-import {
-  selectIsJoiningGame,
-  selectIsNameTaken,
-} from "store/client/clientSlice";
-import { clientNameChange, clientPeerStart } from "store/client/clientThunks";
-import { appendTheme } from "utils/utilities";
+  startClientJoin,
+  updateClientPlayerName,
+} from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import { useSessionStore } from "@/stores/useSessionStore";
+import ui from "@/styles/ui.module.css";
+import styles from "./ConnectionView.module.css";
 
-function ConnectionView(): JSX.Element {
-  const dispatch = useAppDispatch();
-  const playerName = useAppSelector(selectPlayerName);
-  const isDark = useAppSelector(selectIsDark);
-  const isJoiningGame = useAppSelector(selectIsJoiningGame);
-  const isNameTaken = useAppSelector(selectIsNameTaken);
+function ConnectionView() {
+  const playerName = useAppStore((state) => state.playerName);
+  const isJoiningGame = useSessionStore((state) => state.isJoiningGame);
+  const isNameTaken = useSessionStore((state) => state.isNameTaken);
 
-  function joinGame(e: React.FormEvent) {
-    // Prevent form post
-    e.preventDefault();
-    dispatch(clientPeerStart());
-  }
+  const inputId = useId();
+  const errorId = useId();
 
-  function renderJoinGameStatus(): JSX.Element {
-    if (isJoiningGame) {
-      return (
-        <>
-          <Spinner
-            className="mr-2"
-            as="span"
-            animation="border"
-            size="sm"
-            role="status"
-            aria-hidden="true"
-          />
-          Joining Game
-        </>
-      );
-    }
-    return (
-      <>
-        <FontAwesomeIcon icon={faSignInAlt} className="mr-1" />
-        Join Game
-      </>
-    );
-  }
-
-  function handleNameChange(newPlayerName: string) {
-    dispatch(clientNameChange(newPlayerName));
-  }
+  const handleJoin = (event: FormEvent) => {
+    event.preventDefault();
+    startClientJoin();
+  };
 
   return (
-    <>
-      <Row className="text-center">
-        <Col>
-          <h3>Joining Game Session</h3>
-        </Col>
-      </Row>
-      <Row className="justify-content-center text-center mt-3">
-        <Col>
-          <Form onSubmit={joinGame}>
-            <Form.Group>
-              <Form.Label className={appendTheme("global-text", isDark)}>
-                Set your player name
-              </Form.Label>
-              <Form.Control
-                isInvalid={isNameTaken}
-                className="playername-field"
-                type="text"
-                placeholder="Enter your name"
-                defaultValue={playerName}
-                onChange={(e) => handleNameChange(e.target.value)}
+    <section className={`${ui.panel} ${styles.card}`}>
+      <h1 className={styles.heading}>Joining Game Session</h1>
+
+      <form className={styles.form} onSubmit={handleJoin}>
+        <div>
+          <label htmlFor={inputId} className={styles.label}>
+            Set your player name
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            autoComplete="nickname"
+            placeholder="Enter your name"
+            value={playerName}
+            aria-invalid={isNameTaken}
+            aria-describedby={isNameTaken ? errorId : undefined}
+            className={`${ui.input} ${styles.input} ${
+              isNameTaken ? ui.inputInvalid : ""
+            }`}
+            onChange={(event) => updateClientPlayerName(event.target.value)}
+          />
+          {isNameTaken && (
+            <p id={errorId} className={ui.errorText} role="alert">
+              This player name has already been taken. Please choose a different
+              name.
+            </p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isJoiningGame}
+          className={`${ui.button} ${ui.buttonPrimary} ${ui.buttonLg} ${styles.submitBtn}`}
+        >
+          {isJoiningGame ? (
+            <>
+              <Loader2
+                size={18}
+                className={styles.spinner}
+                aria-hidden="true"
               />
-              <Form.Control.Feedback type="invalid">
-                This player name has already been taken.
-                <br />
-                Please choose a different name.
-              </Form.Control.Feedback>
-            </Form.Group>
-            <Row className="justify-content-center">
-              <Button
-                variant={appendTheme("primary", isDark)}
-                disabled={isJoiningGame}
-                type="submit"
-              >
-                {renderJoinGameStatus()}
-              </Button>
-            </Row>
-          </Form>
-        </Col>
-      </Row>
-    </>
+              <span>Joining Game</span>
+            </>
+          ) : (
+            <>
+              <LogIn size={18} aria-hidden="true" />
+              <span>Join Game</span>
+            </>
+          )}
+        </button>
+      </form>
+    </section>
   );
 }
 

@@ -1,404 +1,317 @@
-import {
-  faCrosshairs,
-  faInfinity,
-  faTag,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { captureException } from "@sentry/react";
-import localForage from "localforage";
-import React, { useRef, useState } from "react";
-import {
-  Button,
-  Col,
-  Form,
-  Row,
-  Dropdown,
-  DropdownButton,
-} from "react-bootstrap";
-import { useHistory } from "react-router-dom";
-import Switch from "react-switch";
+import { Crosshair, Infinity as InfinityIcon, Tag } from "lucide-react";
+import { type FormEvent, useId, useState } from "react";
+import { useNavigate } from "react-router";
 
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
 import {
   GameSettingErrors,
-  gridSizes,
   GridSizeTypes,
-} from "models/GameSettingsType";
-import { selectIsDark } from "store/application/applicationSlice";
-import { changeName } from "store/application/applicationThunks";
-import { selectGameSettings } from "store/game/gameSlice";
-import { setSettings } from "store/game/gameThunks";
+  gridSizes,
+} from "@/models/GameSettingsType";
 import {
-  selectHostID,
-  selectHostModifiedGameSettings,
-} from "store/host/hostSlice";
-import { modifyGameSettings } from "store/host/hostThunks";
-import { StorageConstants } from "utils/constants";
-import { appendTheme, checkForSettingsErrors, isClient } from "utils/utilities";
+  modifyGameSettings,
+  openPlayerNameModal,
+  saveGameSettings,
+} from "@/services/gameController";
+import { useGameStore } from "@/stores/useGameStore";
+import { useSessionStore } from "@/stores/useSessionStore";
+import ui from "@/styles/ui.module.css";
+import { checkForSettingsErrors, isClient } from "@/utils/utilities";
+import styles from "./Settings.module.css";
 
-function GameSettings(): JSX.Element {
-  const history = useHistory();
+const GRID_SIZE_OPTIONS: Array<{
+  type: GridSizeTypes;
+  label: string;
+  dims: string;
+}> = [
+  {
+    type: GridSizeTypes.SMALL,
+    label: "Small",
+    dims: `${gridSizes[GridSizeTypes.SMALL].rows}×${gridSizes[GridSizeTypes.SMALL].cols}`,
+  },
+  {
+    type: GridSizeTypes.MEDIUM,
+    label: "Medium",
+    dims: `${gridSizes[GridSizeTypes.MEDIUM].rows}×${gridSizes[GridSizeTypes.MEDIUM].cols}`,
+  },
+  {
+    type: GridSizeTypes.LARGE_SQUARE,
+    label: "Large",
+    dims: `${gridSizes[GridSizeTypes.LARGE_SQUARE].rows}×${gridSizes[GridSizeTypes.LARGE_SQUARE].cols}`,
+  },
+  {
+    type: GridSizeTypes.LARGE,
+    label: "Wide",
+    dims: `${gridSizes[GridSizeTypes.LARGE].rows}×${gridSizes[GridSizeTypes.LARGE].cols}`,
+  },
+];
 
-  const storeGameSettings = useAppSelector(selectGameSettings);
-  const modifiedGameSettings = useAppSelector(selectHostModifiedGameSettings);
-  const hostID = useAppSelector(selectHostID);
-  const isDark = useAppSelector(selectIsDark);
+function GameSettings() {
+  const navigate = useNavigate();
 
-  const dispatch = useAppDispatch();
+  const storeGameSettings = useGameStore((state) => state.gameSettings);
+  const modifiedGameSettings = useGameStore(
+    (state) => state.modifiedGameSettings,
+  );
+  const hostID = useSessionStore((state) => state.hostID);
 
   const [pointsToWinInvalid, setPointsToWinInvalid] = useState<string>();
   const [pointsToAdvanceInvalid, setPointsToAdvanceInvalid] =
     useState<string>();
 
+  const showIconsId = useId();
+  const pointsToWinId = useId();
+  const pointsToWinErrorId = useId();
+  const roundHeroesId = useId();
+  const roundHeroesErrorId = useId();
+
   const disabled = isClient();
+  const currentSettings = disabled ? storeGameSettings : modifiedGameSettings;
 
-  // Helper function to select the right setting slice for this page
-  function getSettings() {
-    if (isClient()) {
-      return storeGameSettings;
-    } else {
-      return modifiedGameSettings;
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+
+    const errors = checkForSettingsErrors(currentSettings);
+    if (errors.length === 0) {
+      saveGameSettings(currentSettings);
+      navigate("/");
+      return;
     }
-  }
 
-  // Tracks whether to animate switching between points to win states
-  const prevTargetTotalScore = useRef(getSettings().targetTotalScore);
-  const prevTargetTotalScore2 = useRef(getSettings().targetTotalScore);
-
-  function getGridSizeText(): string {
-    switch (getSettings().gridSize) {
-      case GridSizeTypes.SMALL: {
-        return "Small";
-      }
-      case GridSizeTypes.MEDIUM: {
-        return "Medium";
-      }
-      case GridSizeTypes.LARGE: {
-        return "Large (Horizontal)";
-      }
-      case GridSizeTypes.LARGE_SQUARE: {
-        return "Large";
+    for (const [errorType, message] of errors) {
+      if (errorType === GameSettingErrors.INVALID_POINTS_TO_WIN) {
+        setPointsToWinInvalid(message);
+      } else if (errorType === GameSettingErrors.INVALID_POINTS_TO_ADVANCE) {
+        setPointsToAdvanceInvalid(message);
       }
     }
-    captureException(new Error("Invalid grid size specified for settings"));
-    return "";
-  }
+  };
 
-  // Checks if the target score has been toggled between a number and inf
-  function targetScoreHasToggled(
-    prevScore: number | null,
-    currentScore: number | null
-  ): boolean {
-    if (
-      (prevScore !== currentScore &&
-        prevScore === null &&
-        currentScore !== null) ||
-      (prevScore !== null && currentScore === null)
-    ) {
-      return true;
-    }
-    return false;
-  }
+  const handleShowTargetIconsChange = (checked: boolean) => {
+    modifyGameSettings({
+      ...currentSettings,
+      showTargetIcons: checked,
+    });
+  };
 
-  function getPointsToWinInputClass(): string {
-    // Add animation if the number of points to win is toggled between infinite
-    // or a number
-    let baseName = "settings-num-input";
-    let willAnimate = false;
-    if (
-      targetScoreHasToggled(
-        prevTargetTotalScore.current,
-        getSettings().targetTotalScore
-      )
-    ) {
-      willAnimate = true;
-    }
-    prevTargetTotalScore.current = getSettings().targetTotalScore;
+  const handleGridChange = (gridSizeType: GridSizeTypes) => {
+    modifyGameSettings({
+      ...currentSettings,
+      gridSize: gridSizeType,
+      rows: gridSizes[gridSizeType].rows,
+      columns: gridSizes[gridSizeType].cols,
+    });
+  };
 
-    if (getSettings().targetTotalScore === null) {
-      if (willAnimate) {
-        baseName += " settings-win-animate-right";
-      }
-
-      return `${baseName} ${appendTheme(
-        "settings-num-input-deselected",
-        isDark
-      )}`;
-    }
-
-    if (willAnimate) {
-      baseName += " settings-win-animate-left";
-    }
-
-    return `${baseName} ${appendTheme("settings-num-input-selected", isDark)}`;
-  }
-
-  function getPointsToWinInfiniteClass(): string {
-    // Add animation if the number of points to win is toggled between infinite
-    // or a number
-    let baseName = "settings-inf-input";
-    let willAnimate = false;
-
-    if (
-      targetScoreHasToggled(
-        prevTargetTotalScore2.current,
-        getSettings().targetTotalScore
-      )
-    ) {
-      willAnimate = true;
-    }
-    prevTargetTotalScore2.current = getSettings().targetTotalScore;
-
-    if (getSettings().targetTotalScore !== null) {
-      if (willAnimate) {
-        baseName += " settings-win-animate-left";
-      }
-      return `${baseName} ${appendTheme(
-        "settings-inf-input-deselected",
-        isDark
-      )}`;
-    }
-
-    if (willAnimate) {
-      baseName += " settings-win-animate-right";
-    }
-    return `${baseName} ${appendTheme("settings-inf-input-selected", isDark)}`;
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    // Prevent form post
-    e.preventDefault();
-
-    const settingsErrors = checkForSettingsErrors(getSettings());
-
-    if (settingsErrors.length === 0) {
-      // Save the player's current settings
-      dispatch(setSettings(getSettings()));
-      localForage.setItem(StorageConstants.GAME_SETTINGS, getSettings());
-
-      history.push("/");
-    } else {
-      settingsErrors.forEach((error) => {
-        const [gameSettingsStatus, errorText] = error;
-        switch (gameSettingsStatus) {
-          case GameSettingErrors.INVALID_POINTS_TO_WIN:
-            setPointsToWinInvalid(errorText);
-            break;
-          case GameSettingErrors.INVALID_POINTS_TO_ADVANCE:
-            setPointsToAdvanceInvalid(errorText);
-            break;
-        }
-      });
-    }
-  }
-
-  function getInvalidJSX(invalidText: string | undefined): JSX.Element {
-    if (invalidText) {
-      return (
-        <Row className="slide-down-appear">
-          <Col>
-            <p className="mt-2 mb-0 text-danger">{invalidText}</p>
-          </Col>
-        </Row>
-      );
-    }
-    return <></>;
-  }
-
-  function onShowTargetIconsChange(show: boolean) {
-    const currSettings = { ...getSettings() };
-    currSettings.showTargetIcons = show;
-    dispatch(modifyGameSettings(currSettings));
-  }
-
-  function handleGridChange(selected: string | null) {
-    if (selected) {
-      const selectedNumber = parseInt(selected);
-      if (selectedNumber in GridSizeTypes) {
-        const gridSizeType: GridSizeTypes = selectedNumber;
-
-        const currSettings = { ...getSettings() };
-        currSettings.gridSize = selectedNumber;
-        currSettings.rows = gridSizes[gridSizeType].rows;
-        currSettings.columns = gridSizes[gridSizeType].cols;
-
-        dispatch(modifyGameSettings(currSettings));
-      }
-    }
-  }
-
-  function getPointsToWinValue(): string {
-    const gameSettings = getSettings();
-    if (gameSettings.targetTotalScore === null) {
-      return "";
-    }
-    return gameSettings.targetTotalScore.toString();
-  }
-
-  function handlePointsToWinChange(pointsToWin: string | null) {
+  const handlePointsToWinChange = (raw: string | null) => {
     setPointsToWinInvalid(undefined);
-    const currSettings = { ...getSettings() };
+    modifyGameSettings({
+      ...currentSettings,
+      targetTotalScore: raw ? Number.parseInt(raw, 10) : null,
+    });
+  };
 
-    if (pointsToWin) {
-      currSettings.targetTotalScore = parseInt(pointsToWin);
-    } else {
-      currSettings.targetTotalScore = null;
-    }
-
-    dispatch(modifyGameSettings(currSettings));
-  }
-
-  function getAdvanceRoundValue(): string {
-    const gameSettings = getSettings();
-    if (gameSettings.targetRoundScore === null) {
-      return "";
-    }
-    return gameSettings.targetRoundScore.toString();
-  }
-
-  function handlePointsToAdvanceRoundChange(
-    pointsToAdvanceRound: string | null
-  ) {
+  const handleRoundScoreChange = (raw: string) => {
     setPointsToAdvanceInvalid(undefined);
-    const currSettings = { ...getSettings() };
+    modifyGameSettings({
+      ...currentSettings,
+      targetRoundScore: raw ? Number.parseInt(raw, 10) : null,
+    });
+  };
 
-    if (pointsToAdvanceRound) {
-      currSettings.targetRoundScore = parseInt(pointsToAdvanceRound);
-    } else {
-      currSettings.targetRoundScore = null;
-    }
-
-    dispatch(modifyGameSettings(currSettings));
-  }
+  const isEndless = currentSettings.targetTotalScore === null;
 
   return (
-    <div className={`${appendTheme("content-holder", isDark)} px-3 py-2`}>
-      <Form onSubmit={handleSubmit}>
-        <div className="d-flex">
-          <div className="mr-auto">
-            <h3>Game Settings{disabled === true && ` (Read Only)`}</h3>
+    <section className={`${ui.panel} ${styles.card}`}>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <div className={styles.headerRow}>
+          <div className={styles.headingGroup}>
+            <h1 className={styles.heading}>Game Settings</h1>
+            {disabled && <span className={ui.badge}>Read Only</span>}
           </div>
-          <div className="d-flex settings-actions">
+
+          <div className={styles.actions}>
             {hostID !== null && (
-              <div>
-                <Button
-                  variant={appendTheme("secondary", isDark)}
-                  onClick={() => dispatch(changeName())}
-                >
-                  <FontAwesomeIcon icon={faTag} className="mr-1" />
-                  Change Name
-                </Button>
-              </div>
-            )}
-            <div className="settings-action-start ml-2">
-              <Button
-                className="settings-action-start-button"
-                disabled={disabled}
-                variant={appendTheme("primary", isDark)}
-                type="submit"
+              <button
+                type="button"
+                className={`${ui.button} ${ui.buttonSecondary}`}
+                onClick={openPlayerNameModal}
               >
-                <FontAwesomeIcon icon={faCrosshairs} className="mr-1" />
-                {disabled ? "Waiting to Start" : "Start Game"}
-              </Button>
-            </div>
+                <Tag size={15} aria-hidden="true" />
+                <span>Change Name</span>
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={disabled}
+              className={`${ui.button} ${ui.buttonPrimary}`}
+            >
+              <Crosshair size={16} aria-hidden="true" />
+              <span>{disabled ? "Waiting to Start" : "Start Game"}</span>
+            </button>
           </div>
         </div>
-        <Row className="mt-2">
-          <Col xs="12" sm="6">
-            <label>
-              <span>
-                <p className="mb-1">Show icon to search for</p>
-              </span>
-              <Switch
-                disabled={disabled}
-                onChange={(showTargetIcons) =>
-                  onShowTargetIconsChange(showTargetIcons)
-                }
-                checked={getSettings().showTargetIcons}
-              />
-            </label>
-          </Col>
 
-          <Col xs="12" sm="6" className="mb-3">
-            <p className="mb-1">Grid size</p>
-            <DropdownButton
-              id="grid-dropdown-button"
+        <div className={styles.grid}>
+          <div className={styles.fieldFull}>
+            <span className={styles.fieldLabel}>Grid size</span>
+            <fieldset
+              className={styles.sizeSelector}
+              aria-label="Grid size"
               disabled={disabled}
-              title={getGridSizeText()}
-              variant={appendTheme("secondary", isDark)}
             >
-              <Dropdown.Item
-                eventKey={GridSizeTypes.SMALL.toString()}
-                onSelect={(e) => handleGridChange(e)}
-              >
-                Small
-              </Dropdown.Item>
-              <Dropdown.Item
-                eventKey={GridSizeTypes.MEDIUM.toString()}
-                onSelect={(e) => handleGridChange(e)}
-              >
-                Medium
-              </Dropdown.Item>
-              <Dropdown.Item
-                eventKey={GridSizeTypes.LARGE_SQUARE.toString()}
-                onSelect={(e) => handleGridChange(e)}
-              >
-                Large
-              </Dropdown.Item>
-              <Dropdown.Item
-                eventKey={GridSizeTypes.LARGE.toString()}
-                onSelect={(e) => handleGridChange(e)}
-              >
-                Large (Horizontal)
-              </Dropdown.Item>
-            </DropdownButton>
-          </Col>
+              {GRID_SIZE_OPTIONS.map((option) => {
+                const isSelected = currentSettings.gridSize === option.type;
+                return (
+                  <button
+                    key={option.type}
+                    type="button"
+                    aria-pressed={isSelected}
+                    disabled={disabled}
+                    className={`${styles.sizeCard} ${
+                      isSelected ? styles.sizeCardActive : ""
+                    }`}
+                    onClick={() => handleGridChange(option.type)}
+                  >
+                    <span className={styles.sizeName}>{option.label}</span>
+                    <span className={styles.sizeMeta}>{option.dims}</span>
+                  </button>
+                );
+              })}
+            </fieldset>
+          </div>
 
-          <Col xs="12" sm="6" className="mb-3">
-            <p className="mb-1">Points to win</p>
-            <Row className="no-gutters">
-              <Col xs="auto" className="mr-2">
-                <Form.Control
-                  type="number"
-                  className={getPointsToWinInputClass()}
-                  disabled={disabled}
-                  value={getPointsToWinValue()}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    handlePointsToWinChange(e.target.value)
-                  }
-                  placeholder="Inf"
-                />
-              </Col>
-              <Col xs="auto">
-                <Button
-                  className={getPointsToWinInfiniteClass()}
-                  variant=""
-                  disabled={disabled}
-                  onClick={() => handlePointsToWinChange(null)}
-                >
-                  <FontAwesomeIcon icon={faInfinity} />
-                </Button>
-              </Col>
-            </Row>
-            {getInvalidJSX(pointsToWinInvalid)}
-          </Col>
+          <div>
+            <label htmlFor={pointsToWinId} className={styles.fieldLabel}>
+              Points to win
+            </label>
+            <div className={styles.pointsRow}>
+              <input
+                id={pointsToWinId}
+                type="number"
+                min={1}
+                disabled={disabled}
+                placeholder="Endless"
+                value={
+                  currentSettings.targetTotalScore === null ||
+                  Number.isNaN(currentSettings.targetTotalScore)
+                    ? ""
+                    : String(currentSettings.targetTotalScore)
+                }
+                aria-invalid={Boolean(pointsToWinInvalid)}
+                aria-describedby={
+                  pointsToWinInvalid ? pointsToWinErrorId : undefined
+                }
+                className={`${ui.input} ${styles.pointsInput} ${
+                  pointsToWinInvalid ? ui.inputInvalid : ""
+                }`}
+                onChange={(event) =>
+                  handlePointsToWinChange(event.target.value)
+                }
+              />
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label="Set endless score mode"
+                aria-pressed={isEndless}
+                title="Endless mode"
+                className={`${styles.infinityBtn} ${
+                  isEndless ? styles.infinityBtnActive : ""
+                }`}
+                onClick={() => handlePointsToWinChange(null)}
+              >
+                <InfinityIcon size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div
+              className={styles.errorDisclosure}
+              data-open={Boolean(pointsToWinInvalid)}
+              aria-hidden={!pointsToWinInvalid}
+            >
+              <div className={styles.errorDisclosureInner}>
+                {pointsToWinInvalid ? (
+                  <p
+                    id={pointsToWinErrorId}
+                    className={styles.errorAlert}
+                    role="alert"
+                  >
+                    {pointsToWinInvalid}
+                  </p>
+                ) : (
+                  <span className={styles.errorPlaceholder} aria-hidden="true">
+                    &nbsp;
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
 
-          <Col xs="12" sm="6" className="pb-3">
-            <p className="mb-1">Heroes per round</p>
-            <Form.Control
+          <div>
+            <label htmlFor={roundHeroesId} className={styles.fieldLabel}>
+              Heroes per round
+            </label>
+            <input
+              id={roundHeroesId}
               type="number"
-              className="settings-num-input"
+              min={1}
               disabled={disabled}
-              value={getAdvanceRoundValue()}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                handlePointsToAdvanceRoundChange(e.target.value)
+              value={
+                currentSettings.targetRoundScore === null ||
+                Number.isNaN(currentSettings.targetRoundScore)
+                  ? ""
+                  : String(currentSettings.targetRoundScore)
               }
+              aria-invalid={Boolean(pointsToAdvanceInvalid)}
+              aria-describedby={
+                pointsToAdvanceInvalid ? roundHeroesErrorId : undefined
+              }
+              className={`${ui.input} ${styles.pointsInput} ${
+                pointsToAdvanceInvalid ? ui.inputInvalid : ""
+              }`}
+              onChange={(event) => handleRoundScoreChange(event.target.value)}
             />
-            {getInvalidJSX(pointsToAdvanceInvalid)}
-          </Col>
-        </Row>
-      </Form>
-    </div>
+            <div
+              className={styles.errorDisclosure}
+              data-open={Boolean(pointsToAdvanceInvalid)}
+              aria-hidden={!pointsToAdvanceInvalid}
+            >
+              <div className={styles.errorDisclosureInner}>
+                {pointsToAdvanceInvalid ? (
+                  <p
+                    id={roundHeroesErrorId}
+                    className={styles.errorAlert}
+                    role="alert"
+                  >
+                    {pointsToAdvanceInvalid}
+                  </p>
+                ) : (
+                  <span className={styles.errorPlaceholder} aria-hidden="true">
+                    &nbsp;
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.fieldFull}>
+            <label htmlFor={showIconsId} className={styles.switchLabel}>
+              <input
+                id={showIconsId}
+                type="checkbox"
+                role="switch"
+                aria-checked={currentSettings.showTargetIcons}
+                disabled={disabled}
+                checked={currentSettings.showTargetIcons}
+                className={styles.switchInput}
+                onChange={(event) =>
+                  handleShowTargetIconsChange(event.target.checked)
+                }
+              />
+              <span>Show target hero icons above the board</span>
+            </label>
+          </div>
+        </div>
+      </form>
+    </section>
   );
 }
 

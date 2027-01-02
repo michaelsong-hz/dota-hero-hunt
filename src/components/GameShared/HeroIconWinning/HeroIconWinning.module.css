@@ -1,0 +1,109 @@
+/* Outer: handles upward flight via translateY (GPU compositor, no layout cost) */
+.fly {
+  pointer-events: none;
+  position: fixed;
+  bottom: 0;
+  will-change: transform;
+  animation-name: heroWinFlyUp;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in;
+  /* Hold the `from` keyframe (translateY(5rem), off-screen) during the delay
+     so particles don't appear at the bottom before their turn to fly */
+  animation-fill-mode: backwards;
+  z-index: 1001;
+}
+
+/* Middle option A: gentle lean that slowly oscillates back and forth */
+.driftLean {
+  will-change: transform;
+  animation-name: heroWinDriftLean;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+
+/* Middle option B: continuous oscillating swing */
+.driftSwing {
+  will-change: transform;
+  animation-name: heroWinDriftSwing;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+
+/* Inner: handles rotation independently (GPU compositor, no layout cost) */
+.spin {
+  will-change: transform;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+.clockwise {
+  animation-name: heroWinRotateCW;
+}
+
+.counterClockwise {
+  animation-name: heroWinRotateCCW;
+}
+
+.icon {
+  display: block;
+  user-select: none;
+}
+
+@keyframes heroWinFlyUp {
+  from {
+    transform: translateY(5rem);
+  }
+  to {
+    transform: translateY(-210vh);
+  }
+}
+
+@keyframes heroWinDriftLean {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--drift-px));
+  }
+}
+
+@keyframes heroWinDriftSwing {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(var(--drift-px));
+  }
+  75% {
+    transform: translateX(calc(var(--drift-px) * -1));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes heroWinRotateCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes heroWinRotateCCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fly {
+    display: none;
+    animation: none;
+  }
+}

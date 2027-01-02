@@ -1,0 +1,148 @@
+.statusBar {
+  min-height: 7.25rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.statusBarCompact {
+  min-height: 4.5rem;
+}
+
+.statusBarOverlay {
+  display: grid;
+  grid-template-areas: "stack";
+  align-items: center;
+  justify-items: center;
+}
+
+.countdownSizer {
+  grid-area: stack;
+  visibility: hidden;
+  pointer-events: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.countdownLayer {
+  grid-area: stack;
+  z-index: 1;
+}
+
+.statusHeading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  color: var(--text-primary);
+}
+
+.statusVictory {
+  color: var(--accent-gold);
+}
+
+.statusCountdown {
+  font-size: clamp(2.5rem, 6vw, 3.5rem);
+  color: var(--accent-primary-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes countdownFade {
+    0% {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+    55% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
+
+  .countdownFade {
+    animation: countdownFade 1s ease-out both;
+  }
+}
+
+.targetsRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.1rem;
+}
+
+.targetCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  min-width: 96px;
+}
+
+.targetIcon {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  user-select: none;
+}
+
+.targetName {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+@media (max-width: 767px) {
+  .targetsRowSingle {
+    flex-wrap: nowrap;
+    width: 100%;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(0.35rem, 2vw, 0.9rem);
+  }
+
+  .targetsRowSingle .targetCard {
+    flex: 0 1 9.5rem;
+    min-width: 0;
+    padding: 0.35rem 0.4rem;
+  }
+
+  .targetsRowSingle .targetIcon {
+    width: clamp(36px, 10vw, 44px);
+    height: clamp(36px, 10vw, 44px);
+  }
+
+  .targetsRowSingle .targetName {
+    font-size: clamp(0.84rem, 2.8vw, 1.05rem);
+    overflow-wrap: break-word;
+    min-height: calc(2 * 1.15em);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 767px) {
+  .targetsRowSingle .targetCard {
+    padding: 0.45rem 0.65rem;
+  }
+}

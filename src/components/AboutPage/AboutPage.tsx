@@ -1,111 +1,93 @@
-import React from "react";
-import { Container } from "react-bootstrap";
-import Col from "react-bootstrap/Col";
-import Row from "react-bootstrap/Row";
+import HeroHuntIcon from "@/images/HeroHuntIcon.svg";
+import { InstallStatus } from "@/models/InstallStatus";
+import { useAppStore } from "@/stores/useAppStore";
+import ui from "@/styles/ui.module.css";
+import { getAppVersion } from "@/utils/utilities";
+import styles from "./AboutPage.module.css";
 
-import { useAppSelector } from "hooks/useStore";
-import HeroHuntIcon from "images/HeroHuntIcon.svg";
-import { InstallStatus } from "models/InstallStatus";
-import {
-  selectInstallStatus,
-  selectIsDark,
-} from "store/application/applicationSlice";
-import { appendTheme, getAppVersion } from "utils/utilities";
+function AboutPage() {
+  const installStatus = useAppStore((state) => state.installStatus);
 
-function AboutPage(): JSX.Element {
-  const installStatus = useAppSelector(selectInstallStatus);
-  const isDark = useAppSelector(selectIsDark);
+  let statusLabel = "Checking";
+  let statusBadgeClass = ui.badge;
+  let statusDescription = <p>Checking Dota Hero Hunt installation status...</p>;
 
-  function getInstallStatus() {
-    switch (installStatus) {
-      case InstallStatus.CHECKING: {
-        return "Checking";
-      }
-      case InstallStatus.INSTALLING: {
-        return "Installing";
-      }
-      case InstallStatus.INSTALLED: {
-        return "Installed";
-      }
-      case InstallStatus.NOT_SUPPORTED: {
-        return "Not Supported";
-      }
-      case InstallStatus.ERROR: {
-        return "Error";
-      }
-    }
-  }
-
-  function getInstallStatusText(): JSX.Element {
-    switch (installStatus) {
-      case InstallStatus.CHECKING: {
-        return <p>Checking Dota Hero Hunt installation status...</p>;
-      }
-      case InstallStatus.INSTALLING: {
-        return (
+  switch (installStatus) {
+    case InstallStatus.INSTALLING:
+      statusLabel = "Installing";
+      statusBadgeClass = `${ui.badge} ${ui.badgeGold}`;
+      statusDescription = (
+        <p>
+          Downloading assets for Dota Hero Hunt to optimize your gameplay
+          experience...
+        </p>
+      );
+      break;
+    case InstallStatus.INSTALLED:
+      statusLabel = "Installed";
+      statusDescription = (
+        <p>
+          Assets for Dota Hero Hunt have been saved for offline use, allowing
+          you to play in single player mode without an internet connection. This
+          takes up approximately 3 MB of device space. This also speeds up the
+          performance of Dota Hero Hunt when loading hero icons between rounds.
+        </p>
+      );
+      break;
+    case InstallStatus.NOT_SUPPORTED:
+      statusLabel = "Not Supported";
+      statusBadgeClass = `${ui.badge} ${ui.badgeGold}`;
+      statusDescription = (
+        <div className={styles.paragraphGroup}>
           <p>
-            Downloading assets for Dota Hero Hunt to optimize your gameplay
-            experience...
+            Dota Hero Hunt would like to save some files in your browser so that
+            you can play in single player mode without an internet connection,
+            and to speed up the performance of Dota Hero Hunt when loading hero
+            icons between rounds. This takes up approximately 3 MB of device
+            space.
           </p>
-        );
-      }
-      case InstallStatus.INSTALLED: {
-        return (
           <p>
-            Assets for Dota Hero Hunt have been saved for offline use, allowing
-            you to play in single player mode without an internet connection.
-            This takes up approximately 3 MB of device space. This also speeds
-            up the performance of Dota Hero Hunt when loading hero icons between
-            rounds.
+            Your current browser does not support this (or you are running a
+            development build). To take advantage of this feature, try turning
+            off incognito or private mode, or using the latest version of
+            Firefox or Google Chrome.
           </p>
-        );
-      }
-      case InstallStatus.NOT_SUPPORTED: {
-        return (
-          <>
-            <p>
-              Dota Hero Hunt would like to save some files in your browser so
-              that you can play in single player mode without an internet
-              connection, and to speed up the performance of Dota Hero Hunt when
-              loading hero icons between rounds. This takes up approximately 3
-              MB of device space.
-            </p>
-            <p>
-              Your current browser does not support this. To take advantage of
-              this feature, you could try turning off incognito or private mode,
-              or try downloading the latest version of Firefox or Google Chrome.
-            </p>
-          </>
-        );
-      }
-      case InstallStatus.ERROR: {
-        return (
-          <p>
-            An error was encountered while saving assets for Dota Hero Hunt on
-            this device.
-          </p>
-        );
-      }
-    }
+        </div>
+      );
+      break;
+    case InstallStatus.ERROR:
+      statusLabel = "Error";
+      statusBadgeClass = `${ui.badge} ${ui.badgeDanger}`;
+      statusDescription = (
+        <p>
+          An error was encountered while saving assets for Dota Hero Hunt on
+          this device.
+        </p>
+      );
+      break;
+    default:
+      break;
   }
 
   return (
-    <Container className="my-4">
-      <Row>
-        <Col className="about-title">
+    <div className={styles.container}>
+      <section className={`${ui.panel} ${styles.card}`}>
+        <div className={styles.titleRow}>
           <img
             alt="Dota Hero Hunt logo"
-            width="57"
-            height="57"
+            width={56}
+            height={56}
             src={HeroHuntIcon}
-            className="mr-3"
+            className={styles.logo}
           />
-          <h1 className="mb-1">About Dota Hero Hunt</h1>
-        </Col>
-      </Row>
-      <Row className="mt-3">
-        <Col>
-          <p className="mb-2">
+          <div>
+            <h1 className={styles.title}>About Dota Hero Hunt</h1>
+            <p className={styles.versionTag}>Version {getAppVersion()}</p>
+          </div>
+        </div>
+
+        <div className={styles.paragraphGroup}>
+          <p>
             First seen in The International 10 Battle Pass, Dota Hero Hunt is a
             recreation of the beloved Dota minigame which you can play anywhere,
             anytime!
@@ -113,7 +95,7 @@ function AboutPage(): JSX.Element {
           <p>
             All hero icons and sounds are from the video game{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
               href="https://www.dota2.com"
               rel="noreferrer"
@@ -122,7 +104,7 @@ function AboutPage(): JSX.Element {
             </a>{" "}
             by{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
               href="https://www.valvesoftware.com"
               rel="noreferrer"
@@ -131,34 +113,25 @@ function AboutPage(): JSX.Element {
             </a>
             .
           </p>
-        </Col>
-      </Row>
-      <Row className="mt-3">
-        <Col className="about-install mb-1">
-          <h2>Installation Status:</h2>
-          <h2 className="text-muted"> {`${getInstallStatus()}`}</h2>
-        </Col>
-      </Row>
-      <Row className="mt-1">
-        <Col>{getInstallStatusText()}</Col>
-      </Row>
-      <Row className="mt-1">
-        <Col>
-          <p>Version {getAppVersion()}</p>
-        </Col>
-      </Row>
-      <Row className="mt-3">
-        <Col>
-          <h2>Licensing Information</h2>
-        </Col>
-      </Row>
-      <Row className="mt-1">
-        <Col>
-          <p className="mb-2">
+        </div>
+      </section>
+
+      <section className={`${ui.panel} ${styles.card}`}>
+        <h2 className={styles.sectionTitle}>
+          Installation Status
+          <span className={statusBadgeClass}>{statusLabel}</span>
+        </h2>
+        {statusDescription}
+      </section>
+
+      <section className={`${ui.panel} ${styles.card}`}>
+        <h2 className={styles.sectionTitle}>Licensing Information</h2>
+        <div className={styles.paragraphGroup}>
+          <p>
             Dota Hero Hunt is licensed under the GNU Affero General Public
             License. You can view the{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
               href="https://raw.githubusercontent.com/michaelsong-hz/dota-hero-hunt/main/NOTICE"
               rel="noreferrer"
@@ -167,7 +140,7 @@ function AboutPage(): JSX.Element {
             </a>{" "}
             and{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
               href="https://github.com/michaelsong-hz/dota-hero-hunt/blob/main/LICENSE.md"
               rel="noreferrer"
@@ -176,29 +149,31 @@ function AboutPage(): JSX.Element {
             </a>{" "}
             on GitHub, along with the{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
               href="https://github.com/michaelsong-hz/dota-hero-hunt"
               rel="noreferrer"
             >
-              source code.
+              source code
             </a>
+            .
           </p>
           <p>
             Dota Hero Hunt also uses libraries made freely available to the
             community. Attributions can be viewed at{" "}
             <a
-              className={appendTheme("about-license-link", isDark)}
+              className={styles.link}
               target="_blank"
-              href="https://raw.githubusercontent.com/michaelsong-hz/dota-hero-hunt/main/attributions.txt"
+              href="/attributions.txt"
               rel="noreferrer"
             >
-              this link.
+              attributions.txt
             </a>
+            .
           </p>
-        </Col>
-      </Row>
-    </Container>
+        </div>
+      </section>
+    </div>
   );
 }
 

@@ -1,100 +1,145 @@
-import React from "react";
-import { Modal, Button } from "react-bootstrap";
-import { useHistory } from "react-router-dom";
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useNavigate } from "react-router";
 
-import { useAppSelector, useAppDispatch } from "hooks/useStore";
-import {
-  selectIsDark,
-  selectModalCustomMessage,
-} from "store/application/applicationSlice";
-import { resetApplication } from "store/application/applicationThunks";
-import { appendTheme } from "utils/utilities";
+import { resetApplication } from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import ui from "@/styles/ui.module.css";
+import { closeDialogAnimated, openDialog } from "@/utils/topLayerAnimation";
+import styles from "../Modal.module.css";
 
 type ErrorModalProps = {
   title: string;
   bodyText: string[];
   isDismissible?: boolean;
-  footer?: JSX.Element;
+  footer?: ReactNode;
 };
 
-function ErrorModal(props: ErrorModalProps): JSX.Element {
-  const history = useHistory();
+function ErrorModal({
+  title,
+  bodyText,
+  isDismissible = false,
+  footer,
+}: ErrorModalProps) {
+  const navigate = useNavigate();
+  const modalCustomMessage = useAppStore((state) => state.modalCustomMessage);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdropRef = useRef(false);
+  const titleId = useId();
 
-  const isDark = useAppSelector(selectIsDark);
-  const modalCustomMessage = useAppSelector(selectModalCustomMessage);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog) {
+      openDialog(dialog);
+    }
+    return () => {
+      if (dialog?.open) {
+        dialog.close();
+      }
+    };
+  }, []);
 
-  const dispatch = useAppDispatch();
+  const handleHide = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      void closeDialogAnimated(dialog).then(() => {
+        resetApplication();
+      });
+      return;
+    }
+    resetApplication();
+  };
 
-  const { title, bodyText, isDismissible, footer } = props;
+  const handleReturnHome = () => {
+    resetApplication();
+    navigate("/");
+  };
 
-  function handleHide() {
-    dispatch(resetApplication());
-  }
+  const paragraphs = [...modalCustomMessage, ...bodyText];
 
-  function handleReturnHome() {
-    handleHide();
-    dispatch(resetApplication());
-    history.push("/");
-  }
-
-  function getBodyText(): JSX.Element[] {
-    const pTexts: JSX.Element[] = [];
-    let index = 0;
-    modalCustomMessage.forEach((pText) => {
-      index += 1;
-      pTexts.push(<p key={`error-p${index}`}>{pText}</p>);
-    });
-    bodyText.forEach((pText) => {
-      index += 1;
-      pTexts.push(<p key={`error-p${index}`}>{pText}</p>);
-    });
-    return pTexts;
-  }
-
-  function getFooter(): JSX.Element {
+  const renderFooter = () => {
     if (footer) {
       return footer;
-    } else if (isDismissible === undefined || isDismissible === false) {
+    }
+    if (!isDismissible) {
       return (
-        <Button
-          variant={appendTheme("primary", isDark)}
-          onClick={() => handleReturnHome()}
+        <button
+          type="button"
+          className={`${ui.button} ${ui.buttonPrimary}`}
+          onClick={handleReturnHome}
         >
           Return to Home Page
-        </Button>
+        </button>
       );
     }
     return (
       <>
-        <Button
-          variant={appendTheme("secondary", isDark)}
-          onClick={() => handleReturnHome()}
+        <button
+          type="button"
+          className={`${ui.button} ${ui.buttonSecondary}`}
+          onClick={handleReturnHome}
         >
           Return to Home Page
-        </Button>
-        <Button
-          variant={appendTheme("primary", isDark)}
-          onClick={() => handleHide()}
+        </button>
+        <button
+          type="button"
+          className={`${ui.button} ${ui.buttonPrimary}`}
+          onClick={handleHide}
         >
           Try Again
-        </Button>
+        </button>
       </>
     );
-  }
+  };
 
   return (
-    <Modal
-      show={true}
-      onHide={() => handleHide()}
-      backdrop={isDismissible ? true : "static"}
-      contentClassName={appendTheme("modal-content", isDark)}
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Backdrop click mirrors Escape dismissal handled by onCancel
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (isDismissible) {
+          handleHide();
+        }
+      }}
+      onPointerDown={(event) => {
+        pointerDownOnBackdropRef.current = event.target === dialogRef.current;
+      }}
+      onClick={(event) => {
+        if (
+          isDismissible &&
+          event.target === dialogRef.current &&
+          pointerDownOnBackdropRef.current
+        ) {
+          pointerDownOnBackdropRef.current = false;
+          handleHide();
+        }
+      }}
     >
-      <Modal.Header>
-        <Modal.Title>{title}</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>{getBodyText()}</Modal.Body>
-      <Modal.Footer>{getFooter()}</Modal.Footer>
-    </Modal>
+      <div className={styles.header}>
+        <h1 id={titleId} className={styles.title}>
+          {title}
+        </h1>
+        {isDismissible && (
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label="Close modal"
+            onClick={handleHide}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div className={styles.body}>
+        {paragraphs.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+      </div>
+      <div className={styles.footer}>{renderFooter()}</div>
+    </dialog>
   );
 }
 

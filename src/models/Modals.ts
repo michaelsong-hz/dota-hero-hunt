@@ -1,4 +1,4 @@
-import { PeerJSErrorTypes } from "./PeerErrors";
+import type { PeerJSErrorTypes } from "./PeerErrors";
 
 export type Modals = RegularModals | PeerJSErrorTypes | OtherErrorTypes;
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const stored = localStorage.getItem("THEME_PREFERENCE");
+        const darkMq =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-color-scheme: dark)");
+        const lightMq =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-color-scheme: light)");
+        const canDetect = Boolean(darkMq?.matches || lightMq?.matches);
+        let resolved = "dark";
+        let metaContent = "dark";
+        if (stored === "light" || stored === "dark") {
+          resolved = stored;
+          metaContent = stored;
+        } else if (canDetect) {
+          resolved = darkMq.matches ? "dark" : "light";
+          metaContent = "light dark";
+        }
+        document.documentElement.dataset.theme = resolved;
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute("content", metaContent);
+      } catch {}
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#1b6b7d" />
+    <meta name="msapplication-TileColor" content="#0b0f14" />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta
+      name="description"
+      content="Play Hero Hunt from Dota 2 with your friends!"
+    />
+    <meta
+      name="keywords"
+      content="Dota 2, Dota, Hero Hunt, game, mini, minigame"
+    />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Dota Hero Hunt</title>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to play Dota Hero Hunt.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

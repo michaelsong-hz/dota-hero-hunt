@@ -1,8 +1,8 @@
-import Peer from "peerjs";
+import type { DataConnection } from "peerjs";
 
-import { GameSettings } from "./GameSettingsType";
-import { GameStatus } from "./GameStatus";
-import { PlayerState } from "./PlayerState";
+import type { GameSettings } from "./GameSettingsType";
+import type { GameStatus } from "./GameStatus";
+import type { PlayerState } from "./PlayerState";
 
 // Definitions for messages from the host to the client
 export enum HostTypeConstants {
@@ -76,6 +76,10 @@ export type HostTypes =
       players: Record<string, PlayerState>;
     };
 
-export interface ClientDataConnection extends Peer.DataConnection {
+export interface ClientDataConnection extends DataConnection {
   send(data: HostTypes): void;
+  metadata: {
+    playerName: string;
+    version: string;
+  };
 }

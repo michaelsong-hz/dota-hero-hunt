@@ -1,0 +1,180 @@
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.1s ease,
+    box-shadow 0.15s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:not(:disabled):active {
+      transform: translateY(1px);
+    }
+  }
+}
+
+.buttonLg {
+  min-height: 2.75rem;
+  padding: 0.65rem 1.35rem;
+  font-size: 1rem;
+}
+
+.buttonPrimary {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 4px 14px -4px var(--accent-primary-glow);
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+      color: var(--text-on-accent);
+      text-decoration: none;
+    }
+  }
+}
+
+.buttonSecondary {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:hover:not(:disabled) {
+      background: var(--bg-surface-muted);
+      border-color: var(--accent-primary);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+  }
+}
+
+.buttonDanger {
+  background: var(--accent-danger);
+  color: #ffffff;
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:hover:not(:disabled) {
+      background: var(--accent-danger-hover);
+      color: #ffffff;
+      text-decoration: none;
+    }
+  }
+}
+
+.buttonGhost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:hover:not(:disabled) {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+  }
+}
+
+.input {
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-primary-soft);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.inputInvalid {
+  border-color: var(--accent-danger);
+
+  &:focus {
+    border-color: var(--accent-danger);
+    box-shadow: 0 0 0 3px var(--accent-danger-soft);
+  }
+}
+
+.errorText {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--accent-danger-text);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-text);
+}
+
+.badgeGold {
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+}
+
+.badgeDanger {
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger-text);
+}

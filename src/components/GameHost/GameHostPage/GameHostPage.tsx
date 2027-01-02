@@ -1,25 +1,12 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 
-import GamePage from "components/GameShared/GamePage";
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
-import {
-  selectPlayerName,
-  selectSettingsLoaded,
-} from "store/application/applicationSlice";
-import { startGame } from "store/host/hostThunks";
+import GamePage from "@/components/GameShared/GamePage";
+import { startGame } from "@/services/gameController";
 
-function GameHostPage(): JSX.Element {
-  const isSettingsLoaded = useAppSelector(selectSettingsLoaded);
-  const playerName = useAppSelector(selectPlayerName);
-
-  const dispatch = useAppDispatch();
-
-  // Start the game when visiting the homepage
+function GameHostPage() {
   useEffect(() => {
-    if (isSettingsLoaded) {
-      dispatch(startGame());
-    }
-  }, [dispatch, isSettingsLoaded, playerName]);
+    startGame();
+  }, []);
 
   return <GamePage />;
 }

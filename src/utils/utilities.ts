@@ -1,40 +1,51 @@
 import { captureException, setContext } from "@sentry/react";
-import Peer from "peerjs";
-import { UseTransitionProps } from "react-spring";
+import type { PeerOptions } from "peerjs";
 
 import {
-  GameSettings,
   GameSettingErrors,
+  type GameSettings,
   GridSizeTypes,
-} from "models/GameSettingsType";
-import { ClientDataConnection } from "models/MessageHostTypes";
-
-export function appendTheme(themeName: string, isDark: boolean): string {
-  if (isDark) {
-    return `${themeName}-dark`;
-  }
-  return `${themeName}-light`;
-}
+} from "@/models/GameSettingsType";
+import type { ClientDataConnection } from "@/models/MessageHostTypes";
 
 export function prependCDN(resourceString: string): string {
-  return `${process.env.REACT_APP_CDN_URL}${resourceString}`;
+  const baseUrl = (import.meta.env.VITE_CDN_URL ?? "").trim();
+  const cleanResource = resourceString.replace(/^\/+/, "");
+  if (!baseUrl) {
+    return `/${cleanResource}`;
+  }
+  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  return `${normalizedBase}${cleanResource}`;
 }
 
 export function getIconPath(fileName: string): string {
-  const pathName = `icons/${fileName}`;
-  return `${prependCDN(pathName)}`;
+  return prependCDN(`icons/${fileName}`);
 }
 
-export function getPeerConfig(): Peer.PeerJSOption {
-  return {
-    host: process.env.REACT_APP_PEER_JS_HOST,
-    port: parseInt(process.env.REACT_APP_PEER_JS_PORT || ""),
-    path: process.env.REACT_APP_PEER_JS_PATH,
-  };
+export function getPeerConfig(): PeerOptions {
+  const config: PeerOptions = {};
+  const host = import.meta.env.VITE_PEER_JS_HOST?.trim();
+  const portRaw = import.meta.env.VITE_PEER_JS_PORT?.trim();
+  const path = import.meta.env.VITE_PEER_JS_PATH?.trim();
+
+  if (host) {
+    config.host = host;
+  }
+  if (portRaw) {
+    const parsedPort = Number.parseInt(portRaw, 10);
+    if (!Number.isNaN(parsedPort)) {
+      config.port = parsedPort;
+    }
+  }
+  if (path) {
+    config.path = path;
+  }
+
+  return config;
 }
 
 export function getPlayerNameFromConn(
-  incomingConn: ClientDataConnection
+  incomingConn: ClientDataConnection,
 ): string {
   try {
     return incomingConn.metadata.playerName;
@@ -43,7 +54,7 @@ export function getPlayerNameFromConn(
       setContext("Invalid Connection Metadata", {
         connection: JSON.stringify(incomingConn),
       });
-    } catch (err) {
+    } catch {
       setContext("Invalid Connection Metadata", {
         error: err,
       });
@@ -62,7 +73,7 @@ export function getVersionFromConn(incomingConn: ClientDataConnection): string {
       setContext("Invalid Connection Metadata", {
         connection: JSON.stringify(incomingConn),
       });
-    } catch (err) {
+    } catch {
       setContext("Invalid Connection Metadata", {
         error: err,
       });
@@ -74,21 +85,20 @@ export function getVersionFromConn(incomingConn: ClientDataConnection): string {
 }
 
 export function getAppVersion(): string {
-  if (process.env.REACT_APP_VERSION) {
-    return process.env.REACT_APP_VERSION;
+  if (typeof __APP_VERSION__ === "string" && __APP_VERSION__) {
+    return __APP_VERSION__;
   }
-  captureException(new Error("Env: REACT_APP_VERSION not set"));
-  return "";
+  return import.meta.env.VITE_VERSION ?? "0.0.0";
 }
 
 export function checkForSettingsErrors(
-  currSettings: GameSettings
+  currSettings: GameSettings,
 ): Array<[GameSettingErrors, string]> {
   const numHeroIcons = currSettings.columns * currSettings.rows;
   const settingsErrors: Array<[GameSettingErrors, string]> = [];
 
   if (
-    isNaN(currSettings.gridSize) ||
+    Number.isNaN(currSettings.gridSize) ||
     !(currSettings.gridSize in GridSizeTypes)
   ) {
     settingsErrors.push([
@@ -99,7 +109,8 @@ export function checkForSettingsErrors(
 
   if (
     currSettings.targetTotalScore !== null &&
-    (isNaN(currSettings.targetTotalScore) || currSettings.targetTotalScore <= 0)
+    (Number.isNaN(currSettings.targetTotalScore) ||
+      currSettings.targetTotalScore <= 0)
   ) {
     settingsErrors.push([
       GameSettingErrors.INVALID_POINTS_TO_WIN,
@@ -110,7 +121,7 @@ export function checkForSettingsErrors(
   if (
     currSettings.targetRoundScore === null ||
     currSettings.targetRoundScore === undefined ||
-    isNaN(currSettings.targetRoundScore)
+    Number.isNaN(currSettings.targetRoundScore)
   ) {
     settingsErrors.push([
       GameSettingErrors.INVALID_POINTS_TO_ADVANCE,
@@ -134,16 +145,12 @@ export function checkForSettingsErrors(
 export function isClient(): boolean {
   // Clients always have a pathname: /play/:gameID
   // Hosts have / or /settings
-  if ((window.location.pathname.match(/\//g) || []).length === 2) {
-    return true;
-  }
-  return false;
+  return (window.location.pathname.match(/\//g) || []).length === 2;
 }
 
 export function getHostInviteLink(hostID: string | null): string {
-  if (hostID !== undefined && hostID !== null) {
-    const pathParts = window.location.href.split("/");
-    return `${pathParts[0]}//${pathParts[2]}/play/${hostID}`;
+  if (hostID !== null) {
+    return `${window.location.origin}/play/${hostID}`;
   }
   return "Click generate to get an invite link";
 }
@@ -152,82 +159,40 @@ export function getClientInviteLink(): string {
   return window.location.href;
 }
 
-export function convertRemToPixels(rem: number): number {
-  return rem * parseFloat(getComputedStyle(document.documentElement).fontSize);
-}
-
-/**
- * Transitions used to navigate between views
- * @param isSMPlus Switches to a different transition on mobile/desktop
- * @param shouldReverse When navigating back to the root view
- * @returns A react-spring transition object
- */
-export function getGlobalTransitions(
-  isSMPlus: boolean,
-  shouldReverse: boolean,
-  disableLeave?: boolean
-): UseTransitionProps {
-  if (isSMPlus) {
-    return {
-      initial: {
-        transform: "translate(0%, 0) scale(0.9)",
-      },
-      from: {
-        opacity: 0,
-        transform: shouldReverse
-          ? "translate(0%, 0) scale(1.1)"
-          : "translate(0%, 0) scale(0.9)",
-      },
-      enter: {
-        opacity: 1,
-        transform: "translate(0%, 0) scale(1)",
-      },
-      leave: {
-        opacity: 0,
-        transform: shouldReverse
-          ? "translate(0%, 0) scale(0.9)"
-          : "translate(0%, 0) scale(1.1)",
-        position: "absolute",
-        width: "100%",
-        immediate: disableLeave ? true : false,
-      },
-      config: { mass: 1, tension: 240, friction: 20, clamp: true },
-    };
-  }
-
-  return {
-    initial: {
-      transform: "translate(0%, 0) scale(0.9)",
-    },
-    from: {
-      transform: shouldReverse
-        ? "translate(-20%, 0) scale(1)"
-        : "translate(100%, 0) scale(1)",
-      opacity: 0,
-    },
-    enter: {
-      transform: "translate(0%, 0) scale(1)",
-      opacity: 1,
-    },
-    leave: {
-      transform: shouldReverse
-        ? "translate(100%, 0) scale(1)"
-        : "translate(-20%, 0) scale(1)",
-      opacity: 0,
-      position: "absolute",
-      width: "100%",
-      immediate: disableLeave ? true : false,
-    },
-    config: { mass: 1, tension: 210, friction: 26, clamp: true },
-  };
-}
-
 export function isDevCheatsEnabled(): boolean {
-  if (
-    process.env.NODE_ENV === "development" &&
-    process.env.REACT_APP_DEV_CHEATS === "True"
-  ) {
-    return true;
+  return import.meta.env.DEV && import.meta.env.VITE_DEV_CHEATS === "True";
+}
+
+export function readLocalStorageJson<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
   }
-  return false;
+}
+
+export function writeLocalStorageJson(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function readLocalStorageString(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalStorageString(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors
+  }
 }

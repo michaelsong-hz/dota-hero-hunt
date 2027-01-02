@@ -1,0 +1,31 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  padding: 0.5rem 1rem;
+  background: var(--accent-primary-soft);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.reloadButton {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(:root:not([data-touch="true"])) &:hover {
+      background: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+  }
+}

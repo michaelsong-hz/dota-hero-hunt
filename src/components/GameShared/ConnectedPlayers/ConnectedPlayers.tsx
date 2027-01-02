@@ -1,42 +1,37 @@
-import React from "react";
+import { GameStatus } from "@/models/GameStatus";
+import { useGameStore } from "@/stores/useGameStore";
+import ui from "@/styles/ui.module.css";
+import styles from "./ConnectedPlayers.module.css";
 
-import { useAppSelector } from "hooks/useStore";
-import { GameStatus } from "models/GameStatus";
-import { selectGameStatus, selectPlayers } from "store/game/gameSlice";
+function ConnectedPlayers() {
+  const gameStatus = useGameStore((state) => state.gameStatus);
+  const players = useGameStore((state) => state.players);
 
-function ConnectedPlayers(): JSX.Element {
-  const gameStatus = useAppSelector(selectGameStatus);
-  const players = useAppSelector(selectPlayers);
-
-  const connectedPlayers: JSX.Element[] = [];
-
-  for (const [readPlayerName, player] of Object.entries(players)) {
-    let playerName = readPlayerName;
-    if (playerName === "" && gameStatus !== GameStatus.LOBBY) {
-      playerName = "Your score:";
-    }
-    connectedPlayers.push(
-      <div
-        key={`player-${playerName}`}
-        className="d-flex flex-row justify-content-between"
-      >
-        <div className="conn-player-name align-self-center">
-          <h4>{playerName}</h4>
-        </div>
-        {gameStatus !== GameStatus.LOBBY && (
-          <div className="align-self-center ml-3">
-            <h5 className="">{player.score}</h5>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const entries = Object.entries(players);
 
   return (
-    <div className="connected-players my-2 mx-3">
-      <h2>Players</h2>
-      {connectedPlayers}
-    </div>
+    <aside className={`${ui.panel} ${styles.panel}`} aria-label="Players">
+      <h2 className={styles.heading}>
+        <span>Players</span>
+        <span className={styles.countBadge}>{entries.length}</span>
+      </h2>
+      <ul className={styles.list}>
+        {entries.map(([rawName, player]) => {
+          const displayName =
+            rawName === "" && gameStatus !== GameStatus.LOBBY
+              ? "Your score"
+              : rawName || "Host";
+          return (
+            <li key={`player-${rawName}`} className={styles.row}>
+              <span className={styles.name}>{displayName}</span>
+              {gameStatus !== GameStatus.LOBBY && (
+                <span className={styles.score}>{player.score}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
   );
 }
 

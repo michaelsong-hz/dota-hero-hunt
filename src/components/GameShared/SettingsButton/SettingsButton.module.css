@@ -1,0 +1,9 @@
+.extraLabel {
+  display: none;
+}
+
+@media (min-width: 476px) {
+  .extraLabel {
+    display: inline;
+  }
+}

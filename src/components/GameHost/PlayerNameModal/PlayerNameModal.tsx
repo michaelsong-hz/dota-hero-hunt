@@ -1,20 +1,13 @@
-import React, { MutableRefObject, useEffect, useRef, useState } from "react";
-import { Modal } from "react-bootstrap";
-import Button from "react-bootstrap/Button";
-import Form from "react-bootstrap/Form";
+import { X } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
-import { RegularModals } from "models/Modals";
-import {
-  selectIsDark,
-  selectIsPlayerNameSet,
-  selectModalToShow,
-  selectPlayerName,
-  updateModalToShow,
-} from "store/application/applicationSlice";
-import { selectPlayers } from "store/game/gameSlice";
-import { submitPlayerName } from "store/host/hostThunks";
-import { appendTheme } from "utils/utilities";
+import styles from "@/components/Modals/Modal.module.css";
+import { RegularModals } from "@/models/Modals";
+import { submitPlayerName } from "@/services/gameController";
+import { useAppStore } from "@/stores/useAppStore";
+import { useGameStore } from "@/stores/useGameStore";
+import ui from "@/styles/ui.module.css";
+import { closeDialogAnimated, openDialog } from "@/utils/topLayerAnimation";
 
 enum PlayerNameErrors {
   NONE,
@@ -22,122 +15,174 @@ enum PlayerNameErrors {
   TAKEN,
 }
 
-function PlayerNameModal(): JSX.Element {
-  const players = useAppSelector(selectPlayers);
-  const playerName = useAppSelector(selectPlayerName);
-  const modalToShow = useAppSelector(selectModalToShow);
-  const isPlayerNameSet = useAppSelector(selectIsPlayerNameSet);
-  const isDark = useAppSelector(selectIsDark);
-  const dispatch = useAppDispatch();
+function PlayerNameModal() {
+  const players = useGameStore((state) => state.players);
+  const playerName = useAppStore((state) => state.playerName);
+  const modalToShow = useAppStore((state) => state.modalToShow);
+  const closeModal = useAppStore((state) => state.closeModal);
 
-  const [isInvalidName, setIsInvalidName] = useState(PlayerNameErrors.NONE);
+  const isOpen = modalToShow === RegularModals.PLAYER_NAME_MODAL;
+
+  const [wasNameSetOnOpen, setWasNameSetOnOpen] = useState(playerName !== "");
+  const [errorState, setErrorState] = useState(PlayerNameErrors.NONE);
   const [typedPlayerName, setTypedPlayerName] = useState(playerName);
 
-  function handleClose() {
-    if (isNameValid(typedPlayerName)) {
-      dispatch(submitPlayerName(typedPlayerName));
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const prevIsOpenRef = useRef(false);
+  const pointerDownOnBackdropRef = useRef(false);
+  const titleId = useId();
+  const inputId = useId();
+  const errorId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !prevIsOpenRef.current) {
+      setWasNameSetOnOpen(playerName !== "");
+      setTypedPlayerName(playerName);
+      setErrorState(PlayerNameErrors.NONE);
+      openDialog(dialog);
+      inputRef.current?.focus();
+    } else if (!isOpen && dialog.open) {
+      void closeDialogAnimated(dialog);
     }
-  }
 
-  function handleSubmit(e: React.FormEvent) {
-    // Prevent form post
-    e.preventDefault();
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, playerName]);
 
-    handleClose();
-  }
-
-  function isNameValid(strTocheck: string) {
-    // Check that the entered name isn't empty
-    if (strTocheck === "") {
-      setIsInvalidName(PlayerNameErrors.EMPTY);
+  const validateName = (value: string): boolean => {
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      setErrorState(PlayerNameErrors.EMPTY);
       return false;
     }
 
-    // Check that the entered name doesn't exist in the list of players
     for (const existingPlayerName of Object.keys(players)) {
-      if (
-        playerName !== existingPlayerName &&
-        strTocheck === existingPlayerName
-      ) {
-        setIsInvalidName(PlayerNameErrors.TAKEN);
+      if (playerName !== existingPlayerName && trimmed === existingPlayerName) {
+        setErrorState(PlayerNameErrors.TAKEN);
         return false;
       }
     }
 
     return true;
-  }
+  };
 
-  function setPlayerName(playerName: string) {
-    setIsInvalidName(PlayerNameErrors.NONE);
-    setTypedPlayerName(playerName);
-  }
-
-  // Autofocuses the text field
-  function NameInputForm() {
-    const innerRef = useRef<HTMLInputElement>();
-    useEffect(() => innerRef.current && innerRef.current.focus());
-
-    let feedback = "";
-    if (isInvalidName === PlayerNameErrors.EMPTY) {
-      feedback = "Please enter a player name.";
-    } else if (isInvalidName === PlayerNameErrors.TAKEN) {
-      feedback =
-        "This player name has already been taken. Please choose a different name.";
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (validateName(typedPlayerName)) {
+      submitPlayerName(typedPlayerName.trim());
     }
+  };
 
-    return (
-      <Form.Group>
-        <Form.Control
-          ref={innerRef as MutableRefObject<HTMLInputElement | null>}
-          isInvalid={isInvalidName !== PlayerNameErrors.NONE}
-          type="text"
-          placeholder="Enter your name"
-          defaultValue={typedPlayerName}
-          onChange={(e) => setPlayerName(e.target.value)}
-        />
-        <Form.Control.Feedback type="invalid">{feedback}</Form.Control.Feedback>
-      </Form.Group>
-    );
-  }
+  const handleCancel = () => {
+    closeModal();
+  };
 
-  function handleCancel() {
-    // Reset typed name in the modal in case it is reopened
-    setTypedPlayerName(playerName);
-    dispatch(updateModalToShow({ modal: null }));
+  let feedback = "";
+  if (errorState === PlayerNameErrors.EMPTY) {
+    feedback = "Please enter a player name.";
+  } else if (errorState === PlayerNameErrors.TAKEN) {
+    feedback =
+      "This player name has already been taken. Please choose a different name.";
   }
 
   return (
-    <Modal
-      show={modalToShow === RegularModals.PLAYER_NAME_MODAL}
-      onHide={() => handleCancel()}
-      contentClassName={appendTheme("modal-content", isDark)}
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Backdrop click mirrors Escape dismissal handled by onCancel
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        handleCancel();
+      }}
+      onPointerDown={(event) => {
+        pointerDownOnBackdropRef.current = event.target === dialogRef.current;
+      }}
+      onClick={(event) => {
+        if (
+          event.target === dialogRef.current &&
+          pointerDownOnBackdropRef.current
+        ) {
+          pointerDownOnBackdropRef.current = false;
+          handleCancel();
+        }
+      }}
+      onClose={() => {
+        if (isOpen) {
+          closeModal();
+        }
+      }}
     >
-      <Form onSubmit={handleSubmit}>
-        <Modal.Header>
-          <Modal.Title>Set Your Player Name</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {!isPlayerNameSet && (
+      <form onSubmit={handleSubmit}>
+        <div className={styles.header}>
+          <h1 id={titleId} className={styles.title}>
+            Set Your Player Name
+          </h1>
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label="Close modal"
+            onClick={handleCancel}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className={styles.body}>
+          {!wasNameSetOnOpen && (
             <p>
               To invite your friends to play with you, you first need to set a
               player name.
             </p>
           )}
-          {NameInputForm()}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant={appendTheme("secondary", isDark)}
+          <div>
+            <label htmlFor={inputId} className={styles.fieldLabel}>
+              Player name
+            </label>
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="text"
+              autoComplete="nickname"
+              placeholder="Enter your name"
+              value={typedPlayerName}
+              aria-invalid={errorState !== PlayerNameErrors.NONE}
+              aria-describedby={
+                errorState !== PlayerNameErrors.NONE ? errorId : undefined
+              }
+              className={`${ui.input} ${
+                errorState !== PlayerNameErrors.NONE ? ui.inputInvalid : ""
+              }`}
+              onChange={(event) => {
+                setErrorState(PlayerNameErrors.NONE);
+                setTypedPlayerName(event.target.value);
+              }}
+            />
+            {feedback && (
+              <p id={errorId} className={ui.errorText} role="alert">
+                {feedback}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.footer}>
+          <button
+            type="button"
+            className={`${ui.button} ${ui.buttonSecondary}`}
             onClick={handleCancel}
           >
             Cancel
-          </Button>
-          <Button variant={appendTheme("primary", isDark)} type="submit">
-            {!isPlayerNameSet ? "Continue" : "Submit"}
-          </Button>
-        </Modal.Footer>
-      </Form>
-    </Modal>
+          </button>
+          <button type="submit" className={`${ui.button} ${ui.buttonPrimary}`}>
+            {!wasNameSetOnOpen ? "Continue" : "Submit"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

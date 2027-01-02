@@ -1,0 +1,70 @@
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition:
+    background-color 0.12s ease,
+    transform 0.1s ease;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+}
+
+.tileValid {
+  background: var(--tile-valid-bg);
+}
+
+.tileInvalid {
+  background: var(--tile-invalid-bg);
+}
+
+.tileDev {
+  background: rgba(34, 197, 94, 0.3);
+}
+
+.icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+
+.iconInvalid {
+  opacity: 0.48;
+  filter: grayscale(0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes heroSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(359deg);
+    }
+  }
+
+  .iconRotate {
+    animation: heroSpin 1s infinite linear;
+  }
+}

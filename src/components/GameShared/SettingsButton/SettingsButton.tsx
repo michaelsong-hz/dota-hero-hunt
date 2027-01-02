@@ -1,42 +1,31 @@
-import { faCog, faSignOutAlt } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMediaQuery } from "@react-hook/media-query";
-import React from "react";
-import { Button } from "react-bootstrap";
-import { Link } from "react-router-dom";
+import { LogOut, Settings } from "lucide-react";
+import { Link } from "react-router";
 
-import { useAppDispatch, useAppSelector } from "hooks/useStore";
-import { selectIsDark } from "store/application/applicationSlice";
-import { resetApplication } from "store/application/applicationThunks";
-import { MediaQueries } from "utils/constants";
-import { appendTheme, isClient } from "utils/utilities";
+import { resetApplication } from "@/services/gameController";
+import ui from "@/styles/ui.module.css";
+import { isClient } from "@/utils/utilities";
+import styles from "./SettingsButton.module.css";
 
-function SettingsButton(): JSX.Element {
-  const isDark = useAppSelector(selectIsDark);
-  const isXSPlus = useMediaQuery(MediaQueries.XS);
-
-  const dispatch = useAppDispatch();
-
+function SettingsButton() {
   if (isClient()) {
     return (
-      <Link to="/">
-        <Button
-          variant={appendTheme("danger", isDark)}
-          onClick={() => dispatch(resetApplication())}
-        >
-          <FontAwesomeIcon icon={faSignOutAlt} className="mr-1" />
-          Disconnect
-        </Button>
+      <Link
+        to="/"
+        className={`${ui.button} ${ui.buttonDanger}`}
+        onClick={resetApplication}
+      >
+        <LogOut size={16} aria-hidden="true" />
+        <span>Disconnect</span>
       </Link>
     );
   }
 
   return (
-    <Link to="/settings">
-      <Button variant={appendTheme("primary", isDark)}>
-        <FontAwesomeIcon icon={faCog} className="mr-1" />
-        Settings{isXSPlus && " / Invite Friends"}
-      </Button>
+    <Link to="/settings" className={`${ui.button} ${ui.buttonPrimary}`}>
+      <Settings size={16} aria-hidden="true" />
+      <span>
+        Settings<span className={styles.extraLabel}> / Invite Friends</span>
+      </span>
     </Link>
   );
 }

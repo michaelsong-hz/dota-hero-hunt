@@ -1,42 +1,40 @@
-import React, { useEffect } from "react";
-import { BrowserRouter as Router } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter } from "react-router";
+import Header from "@/components/Header";
+import SharedModal from "@/components/Modals/SharedModal";
+import UpdateMessage from "@/components/UpdateMessage";
+import AppRoutes from "@/Routes";
+import { useSessionStore } from "@/stores/useSessionStore";
 
-import Routes from "Routes";
-import Header from "components/Header";
-import HelmetWrapper from "components/HelmetWrapper";
-import SharedModal from "components/Modals/SharedModal";
-import UpdateMessage from "components/UpdateMessage";
-import { useAppSelector } from "hooks/useStore";
-import { selectRemoteHostID } from "store/client/clientSlice";
-import { selectHostID } from "store/host/hostSlice";
+function App() {
+  const hostID = useSessionStore((state) => state.hostID);
+  const remoteHostID = useSessionStore((state) => state.remoteHostID);
 
-function App(): JSX.Element {
-  const hostID = useAppSelector(selectHostID);
-  const remoteHostID = useAppSelector(selectRemoteHostID);
-
-  // Check if the user really wants to leave when hosting or connected to a game
+  // Confirm before leaving when hosting or connected to a multiplayer game
   useEffect(() => {
-    window.onbeforeunload = (event) => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (hostID !== null || remoteHostID !== null) {
-        const e = event || window.event;
-        e.preventDefault();
-        if (e) {
-          e.returnValue = "";
-        }
-        return "";
+        event.preventDefault();
+        event.returnValue = "";
       }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [hostID, remoteHostID]);
 
   return (
     <>
-      <HelmetWrapper />
       <UpdateMessage />
-      <Router>
+      <BrowserRouter>
         <SharedModal />
         <Header />
-        <Routes />
-      </Router>
+        <main>
+          <AppRoutes />
+        </main>
+      </BrowserRouter>
     </>
   );
 }

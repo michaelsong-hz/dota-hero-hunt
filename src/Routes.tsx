@@ -1,87 +1,61 @@
-import { useMediaQuery } from "@react-hook/media-query";
-import React, { useRef } from "react";
-import { Switch, Route, useLocation } from "react-router-dom";
-import { animated, useTransition } from "react-spring";
+import { useMemo } from "react";
+import { createPortal } from "react-dom";
+import { Route, Routes, useLocation } from "react-router";
 
-import AboutPage from "components/AboutPage";
-import GameClientPage from "components/GameClient/GameClientPage";
-import GameHostPage from "components/GameHost/GameHostPage";
-import HeroIconWinning from "components/GameShared/HeroIconWinning";
-import LobbyView from "components/GameShared/LobbyView";
-import LoadStore from "components/LoadStore";
-import NotFoundPage from "components/NotFoundPage";
-import { useAppSelector } from "hooks/useStore";
-import { GameStatus } from "models/GameStatus";
-import { selectGameStatus } from "store/game/gameSlice";
-import { heroList } from "utils/HeroList";
-import { MediaQueries } from "utils/constants";
-import { getGlobalTransitions, getIconPath } from "utils/utilities";
+import AboutPage from "@/components/AboutPage";
+import GameClientPage from "@/components/GameClient/GameClientPage";
+import GameHostPage from "@/components/GameHost/GameHostPage";
+import HeroIconWinning from "@/components/GameShared/HeroIconWinning";
+import LobbyView from "@/components/GameShared/LobbyView";
+import NotFoundPage from "@/components/NotFoundPage";
+import { GameStatus } from "@/models/GameStatus";
+import { useGameStore } from "@/stores/useGameStore";
+import { buildWinParticles, type WinParticle } from "@/utils/winParticles";
 
-function Routes(): JSX.Element {
+function AppRoutes() {
   const location = useLocation();
-  const isSMPlus = useMediaQuery(MediaQueries.SM);
+  const gameStatus = useGameStore((state) => state.gameStatus);
 
-  const prevLocationRef = useRef<string>(location.pathname);
-  const transitions = useTransition(
-    location,
-    getGlobalTransitions(
-      isSMPlus,
-      location.pathname === "/",
-      // Disable animation when leaving a game as the board resets and looks
-      // janky
-      prevLocationRef.current.split("/")[1] === "play" &&
-        location.pathname === "/"
-    )
-  );
-  prevLocationRef.current = location.pathname;
-
-  const gameStatus = useAppSelector(selectGameStatus);
-  function getWinningIcons() {
+  const winningIcons = useMemo<WinParticle[]>(() => {
     if (gameStatus !== GameStatus.FINISHED) {
       return [];
     }
-    const winningIcons = [];
-    for (let i = 0; i < Math.ceil(window.innerHeight / 10); i++) {
-      const heroNumber = Math.floor(Math.random() * heroList.length);
-      winningIcons.push(
-        <HeroIconWinning
-          key={`winHeroIcon${i}`}
-          src={getIconPath(heroList[heroNumber].url)}
-          heroNumber={heroNumber}
-        />
-      );
-    }
-    return winningIcons;
-  }
+    const boardHeroes = useGameStore.getState().currentHeroes.flat();
+    return buildWinParticles(
+      boardHeroes,
+      window.innerWidth || 1024,
+      window.innerHeight || 800,
+    );
+  }, [gameStatus]);
 
   return (
-    <LoadStore>
-      {/* Winning icons need to be outside of the react-spring transitions
-      or their position gets messed up */}
-      <div>{getWinningIcons()}</div>
-      {transitions((props, item) => (
-        <animated.div style={props}>
-          <Switch location={item}>
-            <Route path="/play/:remoteHostID">
-              <GameClientPage />
-            </Route>
-            <Route path="/about">
-              <AboutPage />
-            </Route>
-            <Route exact path="/settings">
-              <LobbyView />
-            </Route>
-            <Route exact path="/">
-              <GameHostPage />
-            </Route>
-            <Route component={NotFoundPage}>
-              <NotFoundPage />
-            </Route>
-          </Switch>
-        </animated.div>
-      ))}
-    </LoadStore>
+    <>
+      {winningIcons.length > 0 &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div aria-hidden="true">
+            {winningIcons.map((item) => (
+              <HeroIconWinning
+                key={item.id}
+                src={item.src}
+                left={item.left}
+                delay={item.delay}
+              />
+            ))}
+          </div>,
+          document.body,
+        )}
+      <div key={location.pathname} className="page-enter">
+        <Routes location={location}>
+          <Route path="/play/:remoteHostID" element={<GameClientPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/settings" element={<LobbyView />} />
+          <Route path="/" element={<GameHostPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </div>
+    </>
   );
 }
 
-export default Routes;
+export default AppRoutes;

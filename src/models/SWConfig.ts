@@ -1,6 +1,6 @@
 export type SWConfig = (
   status: SWRegistrationStatus,
-  event?: ServiceWorkerRegistration
+  event?: ServiceWorkerRegistration,
 ) => void;
 
 export enum SWRegistrationStatus {
